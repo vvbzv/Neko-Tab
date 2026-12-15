@@ -6,20 +6,34 @@ interface SiteIconProps {
   size?: number
 }
 
-export function SiteIcon({ url, title, size = 16 }: SiteIconProps) {
-  const [failed, setFailed] = useState(false)
-
-  let faviconUrl: string | null = null
+// Ordered candidates: remote service covers sites never visited, browser cache works offline.
+function faviconSources(url: string): string[] {
+  let target: URL
   try {
-    const target = new URL(url)
-    if (target.protocol === 'http:' || target.protocol === 'https:') {
-      faviconUrl = `${chrome.runtime.getURL('_favicon/')}?pageUrl=${encodeURIComponent(target.origin)}&size=32`
-    }
+    target = new URL(url)
   } catch {
-    faviconUrl = null
+    return []
   }
+  if (target.protocol !== 'http:' && target.protocol !== 'https:') return []
 
-  if (!faviconUrl || failed) {
+  const sources: string[] = []
+  const host = target.hostname
+  // Hosts that only resolve on this machine/network: never send them to a remote service.
+  const isPrivateHost = !host.includes('.') || host.endsWith('.local') || host.startsWith('[') || /^[\d.]+$/.test(host)
+  if (!isPrivateHost) {
+    sources.push(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`)
+  }
+  if (typeof chrome !== 'undefined' && chrome.runtime?.getURL) {
+    sources.push(`${chrome.runtime.getURL('_favicon/')}?pageUrl=${encodeURIComponent(target.origin)}&size=32`)
+  }
+  return sources
+}
+
+export function SiteIcon({ url, title, size = 16 }: SiteIconProps) {
+  const [attempt, setAttempt] = useState(0)
+  const faviconUrl = faviconSources(url)[attempt]
+
+  if (!faviconUrl) {
     const letter = (title.trim()[0] || '?').toUpperCase()
     return (
       <span
@@ -40,7 +54,7 @@ export function SiteIcon({ url, title, size = 16 }: SiteIconProps) {
       height={size}
       alt=""
       loading="lazy"
-      onError={() => setFailed(true)}
+      onError={() => setAttempt((a) => a + 1)}
     />
   )
 }

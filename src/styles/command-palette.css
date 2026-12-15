@@ -30,6 +30,7 @@
 .cp-panel.aurora      { --bg-primary:#0f0c29; --bg-tertiary:#1a1540; --text-primary:#fff; --text-secondary:#c4b5fd; --accent:#a855f7; --border:#2a2555; }
 .cp-panel.synthwave   { --bg-primary:#1a1a2e; --bg-tertiary:#252545; --text-primary:#eaeaea; --text-secondary:#f38181; --accent:#e94560; --border:#3a3a5a; }
 .cp-panel.vaporwave   { --bg-primary:#1a0a2e; --bg-tertiary:#2a1548; --text-primary:#ff71ce; --text-secondary:#01cdfe; --accent:#01cdfe; --border:#3a2058; }
+.cp-panel.ascii-koi   { --bg-primary:#000000; --bg-tertiary:#0A0A0A; --text-primary:#E6E6E6; --text-secondary:#8C8C8C; --accent:#FFFFFF; --border:#262626; }
 .cp-panel.retro-terminal { --bg-primary:#0a0a0a; --bg-tertiary:#151515; --text-primary:#33ff33; --text-secondary:#22aa22; --accent:#33ff33; --border:#1a3a1a; }
 .cp-panel.sunset      { --bg-primary:#1a1423; --bg-tertiary:#251d30; --text-primary:#ffecd2; --text-secondary:#fcb69f; --accent:#fcb69f; --border:#3a2f45; }
 .cp-panel.ocean       { --bg-primary:#0c1821; --bg-tertiary:#142533; --text-primary:#ccd6f6; --text-secondary:#8892b0; --accent:#64ffda; --border:#233554; }
@@ -268,6 +269,10 @@
 .cp-item-tab .cp-item-icon img {
   border-radius: 2px;
   vertical-align: middle;
+}
+
+.cp-panel.ascii-koi .cp-item-tab .cp-item-icon img {
+  filter: grayscale(1);
 }
 
 /* AI command result */

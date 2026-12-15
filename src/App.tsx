@@ -35,6 +35,9 @@ const ShortcutHelp = lazy(() =>
     default: m.ShortcutHelp,
   })),
 );
+const KoiPond = lazy(() =>
+  import("./components/KoiPond").then((m) => ({ default: m.KoiPond })),
+);
 
 interface CustomBackgroundProps {
   settings: any;
@@ -121,6 +124,11 @@ function App() {
     <>
       {/* Background rendered outside .app so it's never clipped by the theme bg-color */}
       <CustomBackground settings={settings} bgImage={bgImage} />
+      {settings.theme === "ascii-koi" && !bgImage && (
+        <Suspense fallback={null}>
+          <KoiPond />
+        </Suspense>
+      )}
 
       <div
         ref={appRef}

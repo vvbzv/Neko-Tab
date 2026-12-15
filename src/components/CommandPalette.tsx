@@ -196,6 +196,7 @@ const THEME_LIST: { id: ThemeType; name: string }[] = [
   { id: 'everforest', name: 'Everforest' },
   { id: 'cyberpunk', name: 'Cyberpunk' }, { id: 'aurora', name: 'Aurora' },
   { id: 'synthwave', name: 'Synthwave' }, { id: 'vaporwave', name: 'Vaporwave' },
+  { id: 'ascii-koi', name: 'ASCII Koi' },
   { id: 'retro-terminal', name: 'Retro CRT' }, { id: 'sunset', name: 'Sunset' },
   { id: 'ocean', name: 'Ocean' }, { id: 'midnight', name: 'Midnight' },
   { id: 'chatgpt', name: 'ChatGPT' }, { id: 'claude', name: 'Claude' },

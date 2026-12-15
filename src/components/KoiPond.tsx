@@ -1,0 +1,64 @@
+import { useEffect, useRef } from 'react'
+import '../vendor/ascii-koi/pond.js'
+
+// The koi circle outside everything from the clock down to the bookmarks, and fade if they ever reach it.
+// The columns, not .content-section: that row is full width and its empty margins would squeeze the koi.
+function textZone() {
+  const rects = ['.center-section', '.ascii-column', '.links-column']
+    .map(selector => document.querySelector(selector)?.getBoundingClientRect())
+    .filter((rect): rect is DOMRect => !!rect && rect.width > 0 && rect.height > 0)
+  if (!rects.length) return null
+  return {
+    left: Math.min(...rects.map(r => r.left)),
+    top: Math.min(...rects.map(r => r.top)),
+    right: Math.max(...rects.map(r => r.right)),
+    bottom: Math.max(...rects.map(r => r.bottom)),
+  }
+}
+
+export function KoiPond() {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+
+  useEffect(() => {
+    const pond = window.AsciiKoi.createPond({
+      canvas: canvasRef.current!,
+      reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      calm: true,
+      glyphOnly: true,
+      orbit: true,
+      palette: () => ({ water: '#000000', ink: '#e6e6e6', accent: '#e8784f', koiLight: '#ece6da', koiDark: '#3a3632', dark: true }),
+      keepOut: textZone,
+      dim: textZone,
+    })
+    const onResize = () => pond.size(innerWidth, innerHeight)
+    // A hidden tab should cost nothing.
+    const onVisibility = () => pond.pause(document.hidden)
+    onResize()
+    pond.start()
+    addEventListener('resize', onResize)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      pond.stop()
+      removeEventListener('resize', onResize)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        zIndex: -1,
+        pointerEvents: 'none',
+        display: 'block',
+        // The engine's koi are coloured; this theme shows them in black and grey.
+        filter: 'grayscale(1) brightness(0.7)',
+      }}
+    />
+  )
+}

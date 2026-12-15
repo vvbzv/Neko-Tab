@@ -25,7 +25,7 @@ export type ThemeType =
   | 'dracula' | 'monokai' | 'gruvbox' | 'tokyo-night' | 'catppuccin'
   | 'one-dark' | 'rose-pine' | 'everforest'
   // Animated Themes
-  | 'cyberpunk' | 'aurora' | 'synthwave' | 'vaporwave'
+  | 'cyberpunk' | 'aurora' | 'synthwave' | 'vaporwave' | 'ascii-koi'
   // Special Effect Themes
   | 'retro-terminal' | 'sunset' | 'ocean' | 'midnight'
   // AI-Inspired Themes

@@ -2,9 +2,10 @@ import { useEffect, useRef } from 'react'
 import '../vendor/ascii-koi/pond.js'
 
 // The koi circle outside everything from the clock down to the bookmarks, and fade if they ever reach it.
-// The columns, not .content-section: that row is full width and its empty margins would squeeze the koi.
+// The visible blocks, not .content-section or .links-column: those are wider than what they hold,
+// and their empty space would squeeze the koi.
 function textZone() {
-  const rects = ['.center-section', '.ascii-column', '.links-column']
+  const rects = ['.center-section', '.ascii-column', '.bookmarks-container']
     .map(selector => document.querySelector(selector)?.getBoundingClientRect())
     .filter((rect): rect is DOMRect => !!rect && rect.width > 0 && rect.height > 0)
   if (!rects.length) return null

@@ -32,11 +32,15 @@ html:has(.app.ascii-koi) body {
   border: 1px solid #262626;
 }
 
+/* The card hugs its categories: at full column width it framed a block of empty space on the right. */
 .app.ascii-koi:not(.has-bg) .bookmarks-container {
   background: rgba(6, 6, 6, 0.9);
   border: 1px solid #1A1A1A;
   border-radius: 8px;
   padding: 14px 16px;
+  width: fit-content;
+  max-width: 100%;
+  flex: 0 1 auto;
 }
 
 /* In has-bg mode the pond is not rendered; keep the custom background's glass panels intact. */

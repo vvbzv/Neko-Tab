@@ -22,7 +22,7 @@ export function KoiPond() {
   useEffect(() => {
     const pond = window.AsciiKoi.createPond({
       canvas: canvasRef.current!,
-      reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      // No reduce flag: choosing an animated theme is the opt-in, as with the other animated themes.
       calm: true,
       glyphOnly: true,
       orbit: true,

@@ -20,7 +20,6 @@ interface KoiPalette {
 interface KoiPondOptions {
   canvas: HTMLCanvasElement
   palette: () => KoiPalette
-  reduce?: boolean
   calm?: boolean
   glyphOnly?: boolean
   orbit?: boolean

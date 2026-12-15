@@ -217,6 +217,32 @@
     }
     const count = () => Math.round(room(vw, vh, MOST));
     const headX = f => f.nx * vw, headY = f => f.ny * vh;
+    /*
+     * Neko Tab patch: orbit circles each koi round the text on the page on its own lane.
+     * Lanes are superellipses (|x|^4 + |y|^4 = 1, a rounded rectangle): one encloses a box at 2^(1/4) of its size,
+     * where an ellipse needs the square root of 2, so the koi stay on screen around a wide block of text.
+     * keepOut() gives the text's box; the innermost lane (ax, ay) encloses it with room for a koi's body,
+     * the outermost follows the screen edge; each koi keeps its own lane (lx, ly) and direction.
+     */
+    const r4 = (x, y) => Math.sqrt(Math.sqrt(x * x * x * x + y * y * y * y));
+    function laneOf(f, box) {
+      const cx = box ? (box.left + box.right) / 2 : vw / 2, cy = box ? (box.top + box.bottom) / 2 : vh / 2;
+      const clear = 30 * K, grow = 1.1892;
+      const ax = (box ? (box.right - box.left) / 2 * grow : 0) + clear, ay = (box ? (box.bottom - box.top) / 2 * grow : 0) + clear;
+      const lane = 0.15 + 0.75 * h2(f.seed, 4);
+      const lx = lerp(ax, Math.max(ax + 60 * K, vw / 2 - 30 * K), lane), ly = lerp(ay, Math.max(ay + 30 * K, vh / 2 - 24 * K), lane);
+      return { cx, cy, ax, ay, lx, ly, dir: h2(f.seed, 3) > 0.25 ? 1 : -1 };
+    }
+    /* Start every koi on its lane, heading along it, so none begins inside the text and swims out across it. */
+    function placeOnLanes(box) {
+      for (const f of fish) {
+        const L = laneOf(f, box), th = h2(f.seed, 6) * Math.PI * 2, c = Math.cos(th), s = Math.sin(th);
+        const ex = Math.sign(c) * Math.sqrt(Math.abs(c)), ey = Math.sign(s) * Math.sqrt(Math.abs(s));
+        f.nx = (L.cx + L.lx * ex) / vw; f.ny = (L.cy + L.ly * ey) / vh;
+        f.a = Math.atan2(ey * ey * ey / L.ly, ex * ex * ex / L.lx) + L.dir * Math.PI / 2;
+        for (let j = 0; j < N; j++) { f.nodes[j * 2] = -Math.cos(f.a) * f.seg * j; f.nodes[j * 2 + 1] = -Math.sin(f.a) * f.seg * j; }
+      }
+    }
 
     function stamp(x, y, rad, amt) {
       const c = Math.floor(x / cw), r = Math.floor(y / ch);
@@ -267,26 +293,14 @@
         const tilt = Math.atan2(Math.sin(f.a - base), Math.cos(f.a - base));
         if (Math.abs(tilt) > maxTilt) turn -= Math.sign(tilt) * 1.4;
         if (opts.orbit) {
-          /*
-           * Neko Tab patch: orbit circles each koi round the text on the page on its own lane.
-           * Lanes are superellipses (|x|^4 + |y|^4 = 1, a rounded rectangle): one encloses a box at 2^(1/4) of its size,
-           * where an ellipse needs the square root of 2, so the koi stay on screen around a wide block of text.
-           * keepOut() gives the text's box; the innermost lane encloses it with room for a koi's body,
-           * the outermost follows the screen edge. A koi that drifts near the box turns straight out.
-           */
-          const r4 = (x, y) => Math.sqrt(Math.sqrt(x * x * x * x + y * y * y * y));
-          const cx = box ? (box.left + box.right) / 2 : vw / 2, cy = box ? (box.top + box.bottom) / 2 : vh / 2;
-          const clear = 30 * k, grow = 1.1892;
-          const ax = (box ? (box.right - box.left) / 2 * grow : 0) + clear, ay = (box ? (box.bottom - box.top) / 2 * grow : 0) + clear;
-          const lane = 0.15 + 0.75 * h2(f.seed, 4);
-          const lx = lerp(ax, Math.max(ax + 60 * k, vw / 2 - 30 * k), lane), ly = lerp(ay, Math.max(ay + 30 * k, vh / 2 - 24 * k), lane);
-          const ex = (headX(f) - cx) / lx, ey = (headY(f) - cy) / ly;
-          const dir = h2(f.seed, 3) > 0.25 ? 1 : -1;
+          /* The heading is the lane's tangent, bent in or out by how far the koi has drifted off it; near the text it turns straight out. */
+          const L = laneOf(f, box);
+          const ex = (headX(f) - L.cx) / L.lx, ey = (headY(f) - L.cy) / L.ly;
           /* outward is the gradient of the lane's equation; the tangent is a quarter turn from it */
-          const out = Math.atan2(ey * ey * ey / ly, ex * ex * ex / lx);
-          const inside = r4((headX(f) - cx) / ax, (headY(f) - cy) / ay) < 1.1;
+          const out = Math.atan2(ey * ey * ey / L.ly, ex * ex * ex / L.lx);
+          const inside = r4((headX(f) - L.cx) / L.ax, (headY(f) - L.cy) / L.ay) < 1.1;
           const bend = inside ? -Math.PI / 2 : clamp((r4(ex, ey) - 1) * 3, -1, 1);
-          const heading = out + dir * (Math.PI / 2 + bend);
+          const heading = out + L.dir * (Math.PI / 2 + bend);
           turn = clamp(Math.atan2(Math.sin(heading - f.a), Math.cos(heading - f.a)) * (inside ? 3 : 1.5), -2.4, 2.4) + Math.sin(t * 0.29 + f.seed) * 0.15;
         }
         f.turn = lerp(f.turn, turn, Math.min(1, dt * 2));
@@ -859,6 +873,7 @@
     /* From scratch: the shoal, then a few seconds of swimming so it starts in natural curves. */
     function reset() {
       makeFish();
+      if (opts.orbit) placeOnLanes(opts.keepOut ? opts.keepOut() : null);
       paws.length = rings.length = drops.length = food.length = bubbles.length = 0;
       wake.fill(0); wakeTmp.fill(0);
       t = 0;

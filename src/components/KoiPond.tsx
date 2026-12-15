@@ -27,6 +27,9 @@ export function KoiPond() {
       calm: true,
       glyphOnly: true,
       orbit: true,
+      // A few koi read as a pond; a full shoal crowds the lanes round the text.
+      most: 4,
+      size: 0.9,
       palette: () => ({ water: '#000000', ink: '#e6e6e6', accent: '#e8784f', koiLight: '#ece6da', koiDark: '#3a3632', dark: true }),
       keepOut: textZone,
       dim: textZone,

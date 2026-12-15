@@ -23,6 +23,8 @@ interface KoiPondOptions {
   calm?: boolean
   glyphOnly?: boolean
   orbit?: boolean
+  most?: number
+  size?: number
   keepOut?: () => KoiBox | null
   dim?: () => KoiBox | null
 }

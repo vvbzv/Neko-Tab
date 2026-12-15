@@ -189,7 +189,8 @@
       fish = Array.from({ length: MOST }, (_, i) => varietyOf(i)).map((variety, i) => {
         const r = seeded("koi" + i);
         const right = i % 2 === 0, a = right ? (r() - 0.5) * 0.3 : Math.PI + (r() - 0.5) * 0.3;
-        const L0 = 128 + r() * 52, seg = L0 / (N - 1);
+        /* Neko Tab patch: size scales the koi's length, and with it every body measure taken from it. */
+        const L0 = (128 + r() * 52) * (opts.size || 1), seg = L0 / (N - 1);
         const nodes = new Float32Array(N * 2);
         for (let j = 0; j < N; j++) { nodes[j * 2] = -Math.cos(a) * seg * j; nodes[j * 2 + 1] = -Math.sin(a) * seg * j; }
         const seed = i * 97 + 13;

@@ -6,7 +6,8 @@ interface SiteIconProps {
   size?: number
 }
 
-// Ordered candidates: remote service covers sites never visited, browser cache works offline.
+// Ordered candidates: the site's own favicon covers sites never visited (no third party involved),
+// the browser cache covers sites that declare their icon only in HTML.
 function faviconSources(url: string): string[] {
   let target: URL
   try {
@@ -16,13 +17,7 @@ function faviconSources(url: string): string[] {
   }
   if (target.protocol !== 'http:' && target.protocol !== 'https:') return []
 
-  const sources: string[] = []
-  const host = target.hostname
-  // Hosts that only resolve on this machine/network: never send them to a remote service.
-  const isPrivateHost = !host.includes('.') || host.endsWith('.local') || host.startsWith('[') || /^[\d.]+$/.test(host)
-  if (!isPrivateHost) {
-    sources.push(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`)
-  }
+  const sources = [`${target.origin}/favicon.ico`]
   if (typeof chrome !== 'undefined' && chrome.runtime?.getURL) {
     sources.push(`${chrome.runtime.getURL('_favicon/')}?pageUrl=${encodeURIComponent(target.origin)}&size=32`)
   }

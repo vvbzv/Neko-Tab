@@ -17,7 +17,7 @@ function textZone() {
   }
 }
 
-export function KoiPond() {
+export function KoiPond({ colour }: { colour: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -60,8 +60,8 @@ export function KoiPond() {
         zIndex: -1,
         pointerEvents: 'none',
         display: 'block',
-        // The engine's koi are coloured; this theme shows them in black and grey.
-        filter: 'grayscale(1) brightness(0.7)',
+        // The engine's koi are coloured; the grey theme shows them in black and grey.
+        filter: colour ? 'none' : 'grayscale(1) brightness(0.7)',
       }}
     />
   )

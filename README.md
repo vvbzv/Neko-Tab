@@ -55,10 +55,10 @@ Type `!` in the palette. Powered by OpenAI, Anthropic, Gemini, or any custom API
 22+ themes across three categories:
 
 - **Color** — Carbon, Paper, Nord, Solarized, Dracula, Catppuccin, Tokyo Night, Rosé Pine, and more
-- **Animated** — Cyberpunk, Aurora, Synthwave, Vaporwave, ASCII Koi
+- **Animated** — Cyberpunk, Aurora, Synthwave, Vaporwave, ASCII Koi, ASCII Koi Colour
 - **Special** — Retro CRT, Sunset, Ocean, Midnight
 
-ASCII Koi uses a patched copy of [pursurer/ascii-koi](https://github.com/pursurer/ascii-koi) (MIT).
+ASCII Koi and ASCII Koi Colour use a patched copy of [pursurer/ascii-koi](https://github.com/pursurer/ascii-koi) (MIT).
 
 Custom background images with dim/blur overlay.
 

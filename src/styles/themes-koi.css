@@ -1,7 +1,8 @@
-/* ==================== ASCII KOI THEME ==================== */
+/* ==================== ASCII KOI THEMES ==================== */
+/* ASCII Koi (grey koi, white accent) and ASCII Koi Colour (coloured koi, koi-orange accent) share everything else. */
 
 /* Pure black ground; the koi canvas sits behind .app at z-index -1. */
-.app.ascii-koi {
+.app:is(.ascii-koi, .ascii-koi-colour) {
   --bg-primary: #000000;
   --bg-secondary: #0A0A0A;
   --bg-tertiary: #121212;
@@ -15,26 +16,31 @@
   color: var(--text-primary);
 }
 
+.app.ascii-koi-colour {
+  --accent: #E8784F;
+  --accent-hover: #F0936F;
+}
+
 /* main.tsx only sets the html background on load; keep it black across runtime theme switches. */
-html:has(.app.ascii-koi) {
+html:has(.app:is(.ascii-koi, .ascii-koi-colour)) {
   background-color: #000000 !important;
 }
 
 /* index.html makes body inherit the html colour; an opaque body would paint over the z-index -1 pond. */
-html:has(.app.ascii-koi) body {
+html:has(.app:is(.ascii-koi, .ascii-koi-colour)) body {
   background-color: transparent !important;
 }
 
 /* Panels over the pond get near-opaque surfaces and hairline borders for readability. */
-.app.ascii-koi:not(.has-bg) .cp-trigger,
-.app.ascii-koi:not(.has-bg) .search-container {
+.app:is(.ascii-koi, .ascii-koi-colour):not(.has-bg) .cp-trigger,
+.app:is(.ascii-koi, .ascii-koi-colour):not(.has-bg) .search-container {
   background: rgba(6, 6, 6, 0.9);
   border: 1px solid #262626;
 }
 
 /* The card hugs its categories and stays centred in its column: at full column width it framed
    a block of empty space on the right, and left-aligned it sat off the page's centre line. */
-.app.ascii-koi:not(.has-bg) .bookmarks-container {
+.app:is(.ascii-koi, .ascii-koi-colour):not(.has-bg) .bookmarks-container {
   background: rgba(6, 6, 6, 0.9);
   border: 1px solid #1A1A1A;
   border-radius: 8px;
@@ -47,37 +53,29 @@ html:has(.app.ascii-koi) body {
 
 /* At most five categories to a row: from six on, a five-column grid replaces the wrapping row,
    so the rows stay even and the card still hugs them. Five or fewer keep the usual layout. */
-.app.ascii-koi:not(.has-bg) .categories-grid:has(> :nth-child(6)) {
+.app:is(.ascii-koi, .ascii-koi-colour):not(.has-bg) .categories-grid:has(> :nth-child(6)) {
   display: grid;
   grid-template-columns: repeat(5, auto);
 }
 
 /* In has-bg mode the pond is not rendered; keep the custom background's glass panels intact. */
 
-.app.ascii-koi .activity-widget-container,
-.app.ascii-koi .rss-ticker {
+.app:is(.ascii-koi, .ascii-koi-colour) .activity-widget-container,
+.app:is(.ascii-koi, .ascii-koi-colour) .rss-ticker {
   background: rgba(6, 6, 6, 0.9);
   border-top: 1px solid #1A1A1A;
 }
 
 /* Koi on the top lane pass under the corner buttons; a near-black backing keeps the icons readable. */
-.app.ascii-koi .settings-toggle,
-.app.ascii-koi .scratchpad-toggle,
-.app.ascii-koi .chrome-tab-toggle,
-.app.ascii-koi .focus-toggle-btn,
-.app.ascii-koi .typing-test-toggle {
+.app:is(.ascii-koi, .ascii-koi-colour) :is(.settings-toggle, .scratchpad-toggle, .chrome-tab-toggle, .focus-toggle-btn, .typing-test-toggle) {
   background: rgba(6, 6, 6, 0.9);
 }
 
-.app.ascii-koi .settings-toggle:hover,
-.app.ascii-koi .scratchpad-toggle:hover,
-.app.ascii-koi .chrome-tab-toggle:hover,
-.app.ascii-koi .focus-toggle-btn:hover,
-.app.ascii-koi .typing-test-toggle:hover {
+.app:is(.ascii-koi, .ascii-koi-colour) :is(.settings-toggle, .scratchpad-toggle, .chrome-tab-toggle, .focus-toggle-btn, .typing-test-toggle):hover {
   background: #1f1f1f;
 }
 
-/* Koi theme is monochrome: take colour out of site icons. */
+/* The grey theme is monochrome: take colour out of site icons. The colour theme keeps them. */
 .app.ascii-koi .site-icon-img {
   filter: grayscale(1);
 }

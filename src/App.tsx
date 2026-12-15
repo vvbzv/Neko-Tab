@@ -124,9 +124,9 @@ function App() {
     <>
       {/* Background rendered outside .app so it's never clipped by the theme bg-color */}
       <CustomBackground settings={settings} bgImage={bgImage} />
-      {settings.theme === "ascii-koi" && !bgImage && (
+      {(settings.theme === "ascii-koi" || settings.theme === "ascii-koi-colour") && !bgImage && (
         <Suspense fallback={null}>
-          <KoiPond />
+          <KoiPond colour={settings.theme === "ascii-koi-colour"} />
         </Suspense>
       )}
 

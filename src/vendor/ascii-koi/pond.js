@@ -474,7 +474,7 @@
               g = RAMP[opts.glyphOnly ? RAMP.length - idx : idx]; gC = mul(base, P.dark ? (sk === 0 ? 0.55 : 1.35) : 0.5); gA = (opts.glyphOnly ? 0.95 : 0.62) * alphaBase;
               if (gl > 0.5 && kind !== 4) { g = "*"; gC = mixC(base, [255, 255, 255], 0.75); gA = (0.45 + 0.4 * gl) * alphaBase; }
             }
-            if (cover >= 0.6) {
+            if (cover >= 0.6 && P.shadowSeen) {
               const si = (r + sdr) * cols + (c + sdc);
               if (r + sdr < rows && c + sdc < cols) shade[si] = Math.max(shade[si], (P.dark ? 0.55 : 0.22) * (0.5 + 0.5 * depth) * dim * f.seen);
             }
@@ -796,6 +796,8 @@
         dot: dark ? light : ink,
         food: dark ? [206, 142, 74] : [150, 92, 40]
       };
+      /* Neko Tab patch: on pure black water the black shadows can't be seen, so they're neither computed nor drawn. */
+      P.shadowSeen = pack(dark ? [0, 0, 0] : mul(water, 0.55)) !== pack(water);
       const scheme = (red, white, black) => ({ red, white, black, fin: dark ? mixC(white, water, 0.25) : P.fin });
       P.koi = {
         course: scheme(P.red, P.white, P.black),
@@ -808,7 +810,7 @@
     function render() {
       for (const i of touched) { tileA[i] = 0; glyphA[i] = 0; tintA[i] = 0; }
       touched.length = 0;
-      shade.fill(0);
+      if (P.shadowSeen) shade.fill(0);
       /* Koi fade under the title and ease back in around it: a clear space for the clock, and the letters take on their colour. */
       const box = opts.dim ? opts.dim() : null, pad = cw * 8;
       const dimAt = box ? (x, y) => {
@@ -834,7 +836,7 @@
        * same as drawing cell by cell, but the GPU gets a few long runs of one kind instead of thousands of switches.
        */
       ctx.fillStyle = shadeFill;
-      for (let i = 0; i < shade.length; i++) {
+      if (P.shadowSeen) for (let i = 0; i < shade.length; i++) {
         if (!(shade[i] > 0)) continue;
         const x = (i % cols) * cw, y = ((i / cols) | 0) * ch;
         ctx.globalAlpha = shade[i]; ctx.fillRect(snap(x), snap(y), snap(x + cw) - snap(x), snap(y + ch) - snap(y));
@@ -858,8 +860,9 @@
           /* the caustic net on open water, as faint strokes that drift and fold */
           const cl = caus(x, y);
           if (cl > 0.8) { ctx.globalAlpha = (cl - 0.8) * 1.3; ctx.fillText(cl > 0.94 ? "~" : cl > 0.87 ? "-" : "·", x, y); continue; }
+          if (calm) continue;
           const h = h2(c, r);
-          if (!calm && h < spark) { ctx.globalAlpha = 0.1 + 0.12 * (0.5 + 0.5 * Math.sin(t * 0.9 + h * 900)); ctx.fillText("·", x, y); }
+          if (h < spark) { ctx.globalAlpha = 0.1 + 0.12 * (0.5 + 0.5 * Math.sin(t * 0.9 + h * 900)); ctx.fillText("·", x, y); }
         }
       }
       fill = -1;
@@ -904,31 +907,40 @@
      * from the browser; the time a draw call takes is no guide, as it includes
      * waiting for the GPU to finish the frame before.
      */
-    let last = 0, drawn = 0, running = false, dirty = true;
+    let last = 0, drawn = 0, running = false, dirty = true, asleep = true;
     /* Neko Tab patch: fps caps the whole frame, simulation included; 1 ms slack so a 60 Hz frame isn't skipped at 30. */
     const gap = opts.fps ? 1000 / opts.fps - 1 : 12;
+    /*
+     * Neko Tab patch: a still pond (paused, hidden or reduced motion) stops asking for frames, as each
+     * one costs the whole page a frame even when nothing is drawn. pause(false), size() and colors() wake it,
+     * and it carries on from that moment rather than catching up on the time it slept.
+     */
+    function wakeLoop() {
+      if (!running || !asleep) return;
+      asleep = false;
+      requestAnimationFrame(now => { last = now; frame(now); });
+    }
     function frame(now) {
-      if (!running) return;
+      const moving = !paused && !reduce;
+      if (!running || (!moving && !dirty)) { asleep = true; return; }
       requestAnimationFrame(frame);
       if (now - drawn < gap && !dirty) return;
       const dt = Math.min(0.05, (now - last) / 1000 || 0);
       last = now;
-      const moving = !paused && !reduce;
       if (moving && dt > 0) advance(dt);
-      if (!moving && !dirty) return;
       dirty = false;
       drawn = now;
       render();
     }
 
     return {
-      size(w, h) { size(w, h); colors(); dirty = true; },
-      colors() { colors(); dirty = true; },
+      size(w, h) { size(w, h); colors(); dirty = true; wakeLoop(); },
+      colors() { colors(); dirty = true; wakeLoop(); },
       reset,
       start() {
         reset();
         running = true;
-        requestAnimationFrame(now => { last = now; frame(now); });
+        wakeLoop();
       },
       stop() { running = false; },
       seek,
@@ -936,7 +948,7 @@
       at(at, fn) { plan.push({ at, fn }); plan.sort((a, b) => a.at - b.at); return this; },
       paw: (x, y) => poke(x, y),
       feed: (x, y) => feed(x, y),
-      pause(v) { paused = v === undefined ? !paused : !!v; dirty = true; return paused; },
+      pause(v) { paused = v === undefined ? !paused : !!v; dirty = true; wakeLoop(); return paused; },
       get paused() { return paused; },
       get time() { return t; },
       /* for tests: the koi and the food */

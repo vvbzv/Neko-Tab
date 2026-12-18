@@ -23,7 +23,6 @@ export function KoiPond({ colour }: { colour: boolean }) {
   useEffect(() => {
     const pond = window.AsciiKoi.createPond({
       canvas: canvasRef.current!,
-      // No reduce flag: it is fixed at creation. pause() below stills the koi and can resume live.
       calm: true,
       glyphOnly: true,
       orbit: true,
@@ -39,20 +38,17 @@ export function KoiPond({ colour }: { colour: boolean }) {
       dim: textZone,
     })
     const onResize = () => pond.size(innerWidth, innerHeight)
-    // A hidden tab should cost nothing, and an OS "reduce motion" setting stills the koi.
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
-    const onPauseChange = () => pond.pause(document.hidden || reducedMotion.matches)
+    // A hidden tab should cost nothing. The koi swim even with the OS "reduce motion" setting on: they are the theme.
+    const onPauseChange = () => pond.pause(document.hidden)
     onResize()
     pond.start()
     onPauseChange()
     addEventListener('resize', onResize)
     document.addEventListener('visibilitychange', onPauseChange)
-    reducedMotion.addEventListener('change', onPauseChange)
     return () => {
       pond.stop()
       removeEventListener('resize', onResize)
       document.removeEventListener('visibilitychange', onPauseChange)
-      reducedMotion.removeEventListener('change', onPauseChange)
     }
   }, [])
 

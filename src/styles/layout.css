@@ -385,6 +385,21 @@
   align-items: flex-start;
 }
 
+/* In every theme the bookmarks card hugs its categories and sits centred in its column instead of
+   filling it from the left. Custom backgrounds keep their own full-width glass card (has-bg.css). */
+.app:not(.has-bg) .bookmarks-container {
+  width: fit-content;
+  max-width: 100%;
+  flex: 0 1 auto;
+  align-self: center;
+}
+
+/* At most five categories to a row: from six on, a five-column grid keeps the rows even. */
+.app:not(.has-bg) .categories-grid:has(> :nth-child(6)) {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+}
+
 .category-column {
   min-width: 110px;
   flex: 0 0 auto;

@@ -38,24 +38,12 @@ html:has(.app:is(.ascii-koi, .ascii-koi-colour)) body {
   border: 1px solid #262626;
 }
 
-/* The card hugs its categories and stays centred in its column: at full column width it framed
-   a block of empty space on the right, and left-aligned it sat off the page's centre line. */
+/* Card surface over the pond; its hug-and-centre layout lives in layout.css. */
 .app:is(.ascii-koi, .ascii-koi-colour):not(.has-bg) .bookmarks-container {
   background: rgba(6, 6, 6, 0.9);
   border: 1px solid #1A1A1A;
   border-radius: 8px;
   padding: 14px 16px;
-  width: fit-content;
-  max-width: 100%;
-  flex: 0 1 auto;
-  align-self: center;
-}
-
-/* At most five categories to a row: from six on, a five-column grid replaces the wrapping row,
-   so the rows stay even and the card still hugs them. Five or fewer keep the usual layout. */
-.app:is(.ascii-koi, .ascii-koi-colour):not(.has-bg) .categories-grid:has(> :nth-child(6)) {
-  display: grid;
-  grid-template-columns: repeat(5, auto);
 }
 
 /* In has-bg mode the pond is not rendered; keep the custom background's glass panels intact. */

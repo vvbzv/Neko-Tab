@@ -33,6 +33,8 @@ const THEMES: ThemeInfo[] = [
   { id: 'aurora', name: 'Aurora', bgColor: '#0f0c29', textColor: '#ffffff', accentColor: '#a855f7', category: 'animated' },
   { id: 'synthwave', name: 'Synthwave', bgColor: '#1a1a2e', textColor: '#eaeaea', accentColor: '#e94560', category: 'animated' },
   { id: 'vaporwave', name: 'Vaporwave', bgColor: '#1a0a2e', textColor: '#ff71ce', accentColor: '#01cdfe', category: 'animated' },
+  { id: 'ascii-koi', name: 'ASCII Koi', bgColor: '#000000', textColor: '#E6E6E6', accentColor: '#FFFFFF', category: 'animated' },
+  { id: 'ascii-koi-colour', name: 'ASCII Koi Colour', bgColor: '#000000', textColor: '#E6E6E6', accentColor: '#E8784F', category: 'animated' },
   // Special Effect Themes
   { id: 'retro-terminal', name: 'Retro CRT', bgColor: '#0a0a0a', textColor: '#33ff33', accentColor: '#33ff33', category: 'special' },
   { id: 'sunset', name: 'Sunset', bgColor: '#1a1423', textColor: '#ffecd2', accentColor: '#fcb69f', category: 'special' },

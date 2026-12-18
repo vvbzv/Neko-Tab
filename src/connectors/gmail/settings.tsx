@@ -28,8 +28,8 @@ export function GmailSettings({ config, onConfigChange }: GmailSettingsProps) {
           <button
             className={`saas-toggle-btn ${enabled ? 'active' : ''}`}
             onClick={() => onConfigChange({ enabled: !enabled })}
-            disabled={!isConnected}
-            style={{ opacity: !isConnected ? 0.5 : 1, cursor: !isConnected ? 'not-allowed' : 'pointer' }}
+            disabled={!isConnected && !enabled}
+            style={{ opacity: !isConnected && !enabled ? 0.5 : 1, cursor: !isConnected && !enabled ? 'not-allowed' : 'pointer' }}
           >
             <div className="saas-toggle-thumb" />
           </button>
@@ -41,8 +41,8 @@ export function GmailSettings({ config, onConfigChange }: GmailSettingsProps) {
             <button
               className={`saas-toggle-btn ${showAISummary ? 'active' : ''}`}
               onClick={() => onConfigChange({ showAISummary: !showAISummary })}
-              disabled={!isConnected}
-              style={{ opacity: !isConnected ? 0.5 : 1, cursor: !isConnected ? 'not-allowed' : 'pointer' }}
+              disabled={!isConnected && !showAISummary}
+              style={{ opacity: !isConnected && !showAISummary ? 0.5 : 1, cursor: !isConnected && !showAISummary ? 'not-allowed' : 'pointer' }}
             >
               <div className="saas-toggle-thumb" />
             </button>

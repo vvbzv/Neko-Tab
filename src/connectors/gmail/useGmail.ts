@@ -12,9 +12,11 @@ export interface GmailEmail {
 interface GmailCache {
   emails: GmailEmail[];
   unreadCount: number;
+  fetchedAt?: number;
 }
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
+const REFRESH_MS = 5 * 60 * 1000;
 
 function readCache(): GmailCache {
   try {
@@ -63,8 +65,8 @@ async function fetchUnread(token: string): Promise<GmailCache> {
   const listData = await listRes.json();
   const ids: { id: string }[] = listData.messages ?? [];
 
-  const emails = await Promise.all(
-    ids.map(async ({ id }) => {
+  const results = await Promise.allSettled(
+    ids.map(async ({ id }): Promise<GmailEmail> => {
       const msgUrl = `${GMAIL_API}/messages/${id}?format=metadata&metadataHeaders=Subject&metadataHeaders=From`;
       const msgRes = await fetch(msgUrl, { headers: { Authorization: `Bearer ${token}` } });
       if (!msgRes.ok) throw new Error(await apiError(msgRes));
@@ -77,6 +79,9 @@ async function fetchUnread(token: string): Promise<GmailCache> {
       };
     })
   );
+  const emails = results
+    .filter((r): r is PromiseFulfilledResult<GmailEmail> => r.status === 'fulfilled')
+    .map(r => r.value);
 
   return { emails, unreadCount };
 }
@@ -88,6 +93,7 @@ export function useGmail(fetchEnabled: boolean) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (localStorage.getItem(STORAGE_KEYS.GMAIL_CONNECTED) !== 'true') return;
     let isMounted = true;
     getAuthToken(false).then((authToken) => {
       if (!isMounted) return;
@@ -128,13 +134,22 @@ export function useGmail(fetchEnabled: boolean) {
     let timeoutId: number;
 
     const refresh = async () => {
+      const { fetchedAt } = readCache();
+      if (document.hidden || (typeof fetchedAt === 'number' && Date.now() - fetchedAt < REFRESH_MS)) {
+        if (isMounted) {
+          timeoutId = window.setTimeout(refresh, REFRESH_MS);
+        }
+        return;
+      }
+
       setLoading(true);
       setError(null);
       try {
         const next = await fetchUnread(token);
         if (!isMounted) return;
-        setCache(next);
-        localStorage.setItem(STORAGE_KEYS.GMAIL_LAST_EMAILS, JSON.stringify(next));
+        const stamped: GmailCache = { ...next, fetchedAt: Date.now() };
+        setCache(stamped);
+        localStorage.setItem(STORAGE_KEYS.GMAIL_LAST_EMAILS, JSON.stringify(stamped));
       } catch (err: any) {
         if (!isMounted) return;
         // 401 = expired token, 403 = token lacks the Gmail scope (e.g. cached
@@ -151,7 +166,7 @@ export function useGmail(fetchEnabled: boolean) {
       }
 
       if (isMounted) {
-        timeoutId = window.setTimeout(refresh, 5 * 60 * 1000);
+        timeoutId = window.setTimeout(refresh, REFRESH_MS);
       }
     };
 

@@ -2,6 +2,7 @@ import type { TypingScore, TypingBest, TypingStreak, TypingDailyGoal } from '../
 
 interface ResultsCardProps {
   score: TypingScore
+  isNewBest: boolean
   best: TypingBest
   streak: TypingStreak
   dailyGoal: TypingDailyGoal
@@ -10,8 +11,7 @@ interface ResultsCardProps {
   onClose: () => void
 }
 
-export function ResultsCard({ score, best, streak, dailyGoal, recentScores, onRestart, onClose }: ResultsCardProps) {
-  const isNewBest = score.wpm >= best.wpm && score.wpm > 0
+export function ResultsCard({ score, isNewBest, best, streak, dailyGoal, recentScores, onRestart, onClose }: ResultsCardProps) {
   const accuracyClass = score.accuracy >= 95 ? 'tt-acc-good' : score.accuracy >= 85 ? 'tt-acc-ok' : 'tt-acc-bad'
 
   return (

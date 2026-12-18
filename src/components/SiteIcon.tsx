@@ -54,23 +54,18 @@ type Source = string | null | undefined
 export function SiteIcon({ url, title, size = 16 }: SiteIconProps) {
   const initial = (): Source => {
     const target = httpTarget(url)
-    return target ? `${target.origin}/favicon.ico` : null
+    if (!target) return null
+    const fallback = `${target.origin}/favicon.ico`
+    if (!CACHE) return fallback
+    cachedIcon(target).then(icon => setState(s => (s.url === url ? { url, src: icon ?? fallback } : s)))
+    return undefined
   }
   const [state, setState] = useState<{ url: string; src: Source }>(() => ({ url, src: initial() }))
   // An edited bookmark keeps this component; start its lookup again for the new address.
   if (state.url !== url) setState({ url, src: initial() })
   const src = state.url === url ? state.src : initial()
 
-  const onError = () => {
-    const target = httpTarget(url)
-    // The site's own favicon failed: try the browser cache once; a failure there ends at the letter.
-    if (!target || !CACHE || src !== `${target.origin}/favicon.ico`) {
-      setState({ url, src: null })
-      return
-    }
-    setState({ url, src: undefined })
-    cachedIcon(target).then(icon => setState(s => (s.url === url ? { url, src: icon } : s)))
-  }
+  const onError = () => setState({ url, src: null })
 
   if (src === undefined) {
     return <span style={{ display: 'inline-block', width: size, height: size }} aria-hidden="true" />

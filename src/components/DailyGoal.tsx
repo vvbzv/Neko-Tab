@@ -1,13 +1,10 @@
 import { useState, useRef, useEffect } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
+import { todayKey } from '../utils/typing/history'
 
 interface DailyGoalData {
   text: string
   date: string // YYYY-MM-DD
-}
-
-function todayKey(): string {
-  return new Date().toISOString().slice(0, 10)
 }
 
 export function DailyGoal() {

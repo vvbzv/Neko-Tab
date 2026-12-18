@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { todayKey } from '../utils/typing/history'
 
 interface Props {
   username: string
@@ -11,8 +12,10 @@ interface ContribDay {
 
 function computeStreak(days: ContribDay[]): number {
   const sorted = [...days].sort((a, b) => b.date.localeCompare(a.date))
-  const today = new Date().toISOString().slice(0, 10)
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
+  const today = todayKey()
+  const yesterdayDate = new Date()
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1)
+  const yesterday = todayKey(yesterdayDate)
 
   const todayDay = sorted.find(d => d.date === today)
   const startDay = (todayDay && todayDay.count > 0) ? today : yesterday
@@ -25,9 +28,9 @@ function computeStreak(days: ContribDay[]): number {
     if (day.date < expected) break
     if (day.count > 0) {
       streak++
-      const d = new Date(expected)
+      const d = new Date(expected + 'T00:00:00')
       d.setDate(d.getDate() - 1)
-      expected = d.toISOString().slice(0, 10)
+      expected = todayKey(d)
     } else {
       break
     }
@@ -60,7 +63,10 @@ export function GitHubStreak({ username }: Props) {
     }
 
     fetch(`https://github-contributions-api.jogruber.de/v4/${username}?y=last`)
-      .then(r => r.json())
+      .then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        return r.json()
+      })
       .then(json => {
         const days: ContribDay[] = json.contributions ?? []
         const s = computeStreak(days)

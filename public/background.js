@@ -1,8 +1,7 @@
 // Background service worker for Focus Mode site blocking
 
 const RULE_ID_START = 1000
-const DISTRACTION_LOG_PREFIX = 'focus-distraction-log:'
-let activeFocusBlocking = { isActive: false, blockedDomains: [], sessionId: null }
+let rulesChain = Promise.resolve()
 
 loadFocusBlockingState()
 
@@ -30,19 +29,19 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
   }
 
   if (command === 'open-palette') {
-    console.log('[Neko BG] open-palette command received', { tabId: tab?.id })
     let targetTab = tab
     if (!targetTab?.id) {
       const [active] = await chrome.tabs.query({ active: true, currentWindow: true })
       targetTab = active
     }
-    if (!targetTab?.id) {
-      console.log('[Neko BG] No target tab found, aborting')
-      return
-    }
-    console.log('[Neko BG] Sending neko-open-palette to tab', targetTab.id)
-    void chrome.tabs.sendMessage(targetTab.id, { type: 'neko-open-palette' }).catch((err) => {
-      console.error('[Neko BG] sendMessage failed:', err?.message || err)
+    if (!targetTab?.id) return
+    const tabId = targetTab.id
+
+    void chrome.tabs.sendMessage(tabId, { type: 'neko-open-palette' }).catch(() => {
+      // No content script in this tab yet — inject it; it opens the palette on load.
+      void chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] }).catch(() => {
+        // Restricted pages (chrome://, extension pages) cannot be injected.
+      })
     })
     return
   }
@@ -51,23 +50,9 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 // Listen for changes to focus blocking state
 chrome.storage.local.onChanged.addListener((changes) => {
   if (changes.focusBlocking) {
-    const { isActive, blockedDomains, sessionId } = changes.focusBlocking.newValue || { isActive: false, blockedDomains: [], sessionId: null }
-    activeFocusBlocking = { isActive, blockedDomains, sessionId: sessionId ?? null }
-    void updateBlockingRules(isActive, blockedDomains).catch(error => {
-      console.error('Failed to sync focus blocking rules from storage:', error)
-    })
+    const { isActive, blockedDomains } = changes.focusBlocking.newValue || { isActive: false, blockedDomains: [] }
+    void updateBlockingRules(isActive, blockedDomains)
   }
-})
-
-// Initialize on startup
-chrome.runtime.onStartup.addListener(async () => {
-  // Clear any stale blocking rules on browser start
-  await clearAllBlockingRules()
-})
-
-// Also clear rules when extension is installed/updated
-chrome.runtime.onInstalled.addListener(async () => {
-  await clearAllBlockingRules()
 })
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -99,26 +84,16 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true
   }
 
-  if (message?.type === 'neko-sync-focus-blocking') {
-    const payload = message.payload || { isActive: false, blockedDomains: [], sessionId: null }
-    const nextState = {
-      isActive: Boolean(payload.isActive),
-      blockedDomains: Array.isArray(payload.blockedDomains) ? payload.blockedDomains : [],
-      sessionId: payload.sessionId ?? null,
-    }
-
-    activeFocusBlocking = nextState
-
+  if (message?.type === 'neko-activate-tab') {
     void (async () => {
       try {
-        await updateBlockingRules(nextState.isActive, nextState.blockedDomains)
+        await chrome.tabs.update(message.tabId, { active: true })
+        await chrome.windows.update(message.windowId, { focused: true })
         sendResponse({ ok: true })
       } catch (error) {
-        console.error('Failed to sync focus blocking rules:', error)
         sendResponse({ ok: false, error: error instanceof Error ? error.message : String(error) })
       }
     })()
-
     return true
   }
 
@@ -132,151 +107,69 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     sendResponse({ ok: true })
     return true
   }
-
-  if (message?.type !== 'neko-blocked-page-viewed') return
-
-  void (async () => {
-    if (!activeFocusBlocking.isActive || !activeFocusBlocking.sessionId) {
-      sendResponse({ ok: false })
-      return
-    }
-
-    const domain = getDomainFromReferrer(message.referrer) ?? 'blocked site'
-    await logDistractionAttempt(activeFocusBlocking.sessionId, domain)
-    sendResponse({ ok: true })
-  })()
-
-  return true
 })
-
-chrome.webRequest.onBeforeRequest.addListener(async details => {
-  if (!activeFocusBlocking.isActive || !activeFocusBlocking.sessionId) return
-
-  try {
-    const url = new URL(details.url)
-    if (!isBlockedHost(url.hostname, activeFocusBlocking.blockedDomains)) return
-    await logDistractionAttempt(activeFocusBlocking.sessionId, url.hostname)
-  } catch (error) {
-    console.error('Failed to log distraction attempt:', error)
-  }
-}, { urls: ['<all_urls>'], types: ['main_frame'] })
 
 async function loadFocusBlockingState() {
   try {
     const { focusBlocking } = await chrome.storage.local.get('focusBlocking')
-    if (focusBlocking) {
-      activeFocusBlocking = {
-        isActive: Boolean(focusBlocking.isActive),
-        blockedDomains: Array.isArray(focusBlocking.blockedDomains) ? focusBlocking.blockedDomains : [],
-        sessionId: focusBlocking.sessionId ?? null,
-      }
-
-      if (activeFocusBlocking.isActive) {
-        await updateBlockingRules(activeFocusBlocking.isActive, activeFocusBlocking.blockedDomains)
-      }
-    }
+    const isActive = Boolean(focusBlocking?.isActive)
+    const blockedDomains = Array.isArray(focusBlocking?.blockedDomains) ? focusBlocking.blockedDomains : []
+    await updateBlockingRules(isActive, blockedDomains)
   } catch (error) {
     console.error('Failed to load focus blocking state:', error)
-  }
-}
-
-function isBlockedHost(hostname, blockedDomains) {
-  const normalizedHost = normalizeDomain(hostname)
-  return blockedDomains
-    .map(normalizeDomain)
-    .filter(Boolean)
-    .some(domain => normalizedHost === domain || normalizedHost.endsWith(`.${domain}`))
-}
-
-async function logDistractionAttempt(sessionId, domain) {
-  const storageKey = `${DISTRACTION_LOG_PREFIX}${sessionId}`
-  const current = await chrome.storage.local.get(storageKey)
-  const attempts = Array.isArray(current[storageKey]) ? current[storageKey] : []
-  const lastAttempt = attempts[attempts.length - 1]
-  const now = Date.now()
-
-  if (lastAttempt && lastAttempt.domain === domain && now - lastAttempt.attemptedAt < 2000) {
-    return
-  }
-
-  attempts.push({
-    domain,
-    attemptedAt: now,
-  })
-
-  await chrome.storage.local.set({
-    [storageKey]: attempts,
-  })
-}
-
-function getDomainFromReferrer(referrer) {
-  if (!referrer) return null
-
-  try {
-    return new URL(referrer).hostname
-  } catch {
-    return null
   }
 }
 
 function normalizeDomain(domain) {
   if (typeof domain !== 'string') return ''
 
-  return domain
+  const host = domain
     .trim()
     .toLowerCase()
     .replace(/^(https?:\/\/)?(www\.)?/, '')
     .replace(/\/.*$/, '')
     .replace(/:\d+$/, '')
     .replace(/\.+$/, '')
+
+  try {
+    return new URL(`http://${host}`).hostname
+  } catch {
+    return ''
+  }
 }
 
-async function updateBlockingRules(isActive, blockedDomains) {
-  // First, remove all existing focus mode rules
-  await clearAllBlockingRules()
-
+function updateBlockingRules(isActive, blockedDomains) {
   const normalizedDomains = Array.from(
-    new Set((blockedDomains || []).map(normalizeDomain).filter(Boolean))
+    new Set((Array.isArray(blockedDomains) ? blockedDomains : []).map(normalizeDomain).filter(Boolean))
   )
 
-  if (!isActive || normalizedDomains.length === 0) {
-    return
-  }
+  const rules = isActive
+    ? normalizedDomains.map((domain, index) => ({
+        id: RULE_ID_START + index,
+        priority: 1,
+        action: {
+          type: 'redirect',
+          redirect: {
+            extensionPath: `/blocked.html?d=${encodeURIComponent(domain)}`
+          }
+        },
+        condition: {
+          requestDomains: [domain],
+          resourceTypes: ['main_frame']
+        }
+      }))
+    : []
 
-  const rules = normalizedDomains.map((domain, index) => ({
-    id: RULE_ID_START + index,
-    priority: 1,
-    action: {
-      type: 'redirect',
-      redirect: {
-        extensionPath: '/blocked.html'
-      }
-    },
-    condition: {
-      requestDomains: [domain],
-      resourceTypes: ['main_frame']
-    }
-  }))
-
-  await chrome.declarativeNetRequest.updateDynamicRules({
-    addRules: rules,
-    removeRuleIds: []
-  })
-  console.log('Focus mode blocking enabled for:', normalizedDomains)
-}
-
-async function clearAllBlockingRules() {
-  try {
-    const existingRules = await chrome.declarativeNetRequest.getDynamicRules()
-    const ruleIds = existingRules.map(rule => rule.id)
-    if (ruleIds.length > 0) {
+  // Serialize rule updates so overlapping clear/add batches cannot interleave.
+  rulesChain = rulesChain
+    .then(async () => {
+      const existingRules = await chrome.declarativeNetRequest.getDynamicRules()
       await chrome.declarativeNetRequest.updateDynamicRules({
-        removeRuleIds: ruleIds,
-        addRules: []
+        removeRuleIds: existingRules.map(rule => rule.id),
+        addRules: rules
       })
-    }
-    console.log('Focus mode blocking disabled')
-  } catch (error) {
-    console.error('Failed to clear blocking rules:', error)
-  }
+    })
+    .catch(console.error)
+
+  return rulesChain
 }

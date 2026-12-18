@@ -35,7 +35,7 @@ export async function executeActions(actions: AIAction[]): Promise<void> {
         if (typeof chrome !== 'undefined' && chrome.tabs) {
           chrome.tabs.create({ url })
         } else {
-          window.location.href = url
+          window.open(url, '_blank', 'noopener')
           return
         }
         break
@@ -46,7 +46,7 @@ export async function executeActions(actions: AIAction[]): Promise<void> {
         if (typeof chrome !== 'undefined' && chrome.tabs) {
           chrome.tabs.create({ url: searchUrl })
         } else {
-          window.location.href = searchUrl
+          window.open(searchUrl, '_blank', 'noopener')
           return
         }
         break
@@ -54,7 +54,11 @@ export async function executeActions(actions: AIAction[]): Promise<void> {
 
       case 'alias':
         if (isSafeUrl(action.value)) {
-          window.location.href = action.value
+          if (typeof chrome !== 'undefined' && chrome.tabs) {
+            window.location.href = action.value
+          } else {
+            window.open(action.value, '_blank', 'noopener')
+          }
           return
         }
         break
@@ -76,7 +80,11 @@ export async function executeActions(actions: AIAction[]): Promise<void> {
         if (typeof chrome !== 'undefined' && chrome.history) {
           chrome.history.search({ text: action.value, maxResults: 5 }, results => {
             if (results[0]?.url && isSafeUrl(results[0].url)) {
-              window.location.href = results[0].url
+              if (typeof chrome !== 'undefined' && chrome.tabs) {
+                window.location.href = results[0].url
+              } else {
+                window.open(results[0].url, '_blank', 'noopener')
+              }
             }
           })
         }

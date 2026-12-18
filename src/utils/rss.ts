@@ -6,18 +6,26 @@ const RSS_REFRESH_MS = RSS_REFRESH_MINUTES * 60 * 1000
 
 const RSS2JSON_BASE = 'https://api.rss2json.com/v1/api.json?rss_url='
 
-function readCache(): RssCache | null {
+interface StoredRssCache extends RssCache {
+  configKey?: string
+}
+
+export function rssConfigKey(feeds: RssFeed[]): string {
+  return feeds.map(f => `${f.id}:${f.enabled}:${f.maxItems}:${f.url}:${f.name}`).join()
+}
+
+function readCache(): StoredRssCache | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY)
     if (!raw) return null
-    return JSON.parse(raw) as RssCache
+    return JSON.parse(raw) as StoredRssCache
   } catch {
     return null
   }
 }
 
-function writeCache(items: RssItem[]): void {
-  const cache: RssCache = { items, fetchedAt: Date.now() }
+function writeCache(items: RssItem[], configKey: string): void {
+  const cache: StoredRssCache = { items, fetchedAt: Date.now(), configKey }
   localStorage.setItem(CACHE_KEY, JSON.stringify(cache))
 }
 
@@ -25,9 +33,10 @@ export function getCachedRss(): RssCache | null {
   return readCache()
 }
 
-export function isRssCacheStale(): boolean {
+export function isRssCacheStale(configKey: string): boolean {
   const cache = readCache()
   if (!cache) return true
+  if (cache.configKey !== configKey) return true
   return Date.now() - cache.fetchedAt > RSS_REFRESH_MS
 }
 
@@ -150,7 +159,7 @@ export async function refreshAllFeeds(feeds: RssFeed[]): Promise<RssItem[]> {
     return db - da
   })
 
-  writeCache(allItems)
+  writeCache(allItems, rssConfigKey(feeds))
   return allItems
 }
 

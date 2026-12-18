@@ -1,5 +1,7 @@
-/*
+/*!
  * Vendored from https://github.com/pursurer/ascii-koi at commit ed90b6eea0922a10c6e9ad5550ba8b25e042bde3 (MIT, see LICENSE).
+ * Copyright (c) 2026 pursurer
+ * @license MIT
  * Neko Tab changes are marked "Neko Tab patch": calm, glyphOnly, orbit and keepOut.
  */
 /*

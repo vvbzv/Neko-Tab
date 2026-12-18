@@ -5,8 +5,7 @@ const HISTORY_KEY = 'neko-typing-history'
 const STREAK_KEY = 'neko-typing-streak'
 const DAILY_KEY = 'neko-typing-daily-goal'
 
-function todayKey(): string {
-  const d = new Date()
+export function todayKey(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 

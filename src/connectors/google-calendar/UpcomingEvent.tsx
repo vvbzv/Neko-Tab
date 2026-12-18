@@ -11,7 +11,7 @@ const CONNECTOR_ID = 'google-calendar';
 function calculateTimeRemaining(event: any | null, now: Date, lookaheadMins: number): string {
   if (!event?.start) return '';
 
-  const startStr = event.start.dateTime || event.start.date;
+  const startStr = event.start.dateTime || (event.start.date ? event.start.date + 'T00:00:00' : '');
   if (!startStr) return '';
 
   const startTime = new Date(startStr).getTime();

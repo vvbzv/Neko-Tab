@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import type { BookmarkCategory, Settings } from '../types'
 import { CAT_ASCII } from '../components/ascii'
 
@@ -85,21 +85,14 @@ const DEFAULT_SETTINGS: Settings = {
   typingTimeLimit: 60,
 }
 
+const isExtensionPage = () =>
+  typeof location !== 'undefined' &&
+  (location.protocol === 'chrome-extension:' || location.protocol === 'moz-extension:')
+
 export function useLocalStorage<T>(key: string, defaultValue: T): [T, (value: T | ((prev: T) => T)) => void] {
   const [value, setValue] = useState<T>(() => {
+    if (!isExtensionPage()) return defaultValue
     try {
-      // Use pre-warmed state for settings if available
-      if (key === 'startpage-settings' && typeof window !== 'undefined' && (window as any).__NEKO_SETTINGS__) {
-        const preWarmed = (window as any).__NEKO_SETTINGS__;
-        if (
-          typeof preWarmed === 'object' && preWarmed !== null && !Array.isArray(preWarmed) &&
-          typeof defaultValue === 'object' && defaultValue !== null && !Array.isArray(defaultValue)
-        ) {
-          return { ...defaultValue, ...preWarmed }
-        }
-        return preWarmed;
-      }
-
       const stored = localStorage.getItem(key)
       if (!stored) return defaultValue
       
@@ -137,18 +130,25 @@ export function useLocalStorage<T>(key: string, defaultValue: T): [T, (value: T 
     }
   })
 
+  const isFirstWrite = useRef(true)
   useEffect(() => {
+    if (isFirstWrite.current) {
+      isFirstWrite.current = false
+      return
+    }
+    if (!isExtensionPage()) return
     try {
       localStorage.setItem(key, JSON.stringify(value))
       window.dispatchEvent(new CustomEvent('neko-storage-sync', { detail: key }))
     } catch (e) {
-      console.error('Failed to save to localStorage:', e)
+      console.error(`Failed to save "${key}" to localStorage:`, e)
     }
   }, [key, value])
 
   // Cross-component sync: when another hook instance writes to the same key,
   // update this instance's state to match
   useEffect(() => {
+    if (!isExtensionPage()) return
     const syncFromStorage = () => {
       try {
         const raw = localStorage.getItem(key)
@@ -301,6 +301,7 @@ export function useSettings() {
   const [settings, setSettings] = useLocalStorage<Settings>('startpage-settings', DEFAULT_SETTINGS)
 
   useEffect(() => {
+    if (!isExtensionPage()) return
     const font = settings.font || 'JetBrains Mono'
     loadFont(font)
     localStorage.setItem('neko-font', font)

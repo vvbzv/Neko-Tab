@@ -3,19 +3,11 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import './index.css'
 
-// Type for our pre-warmed state
-declare global {
-  interface Window {
-    __NEKO_SETTINGS__?: any;
-  }
-}
-
 // Apply theme and capture settings as early as possible
 (function() {
   try {
     const stored = localStorage.getItem('startpage-settings');
     const settings = stored ? JSON.parse(stored) : {};
-    window.__NEKO_SETTINGS__ = settings;
     
     const theme = settings.theme || 'carbon';
     const themes: Record<string, string> = {
@@ -26,6 +18,7 @@ declare global {
       'everforest': '#2D353B', 'cyberpunk': '#0a0a0f', 'aurora': '#0f0c29',
       'synthwave': '#1a1a2e', 'vaporwave': '#1a0a2e', 'ascii-koi': '#000000', 'ascii-koi-colour': '#000000', 'retro-terminal': '#0a0a0a',
       'sunset': '#1a1423', 'ocean': '#0c1821', 'midnight': '#020617',
+      'chatgpt': '#212121', 'claude': '#1C1C1C',
       'nothing': '#1C1C1E'
     };
     

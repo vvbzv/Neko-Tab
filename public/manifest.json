@@ -5,7 +5,7 @@
   "key": "__GOOGLE_EXTENSION_KEY__",
   "description": "Custom Terminal-style New Tab Page",
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; style-src 'self' 'sha256-9h6cMlG+wehv5PIl9iqaQcU8WSqE0ANpgmuDQF5LX6I=' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net"
+    "extension_pages": "script-src 'self'; object-src 'self'; style-src 'self' 'sha256-9h6cMlG+wehv5PIl9iqaQcU8WSqE0ANpgmuDQF5LX6I=' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net"
   },
   "chrome_url_overrides": {
     "newtab": "index.html"

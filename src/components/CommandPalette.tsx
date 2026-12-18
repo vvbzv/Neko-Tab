@@ -10,7 +10,7 @@ import { useOpenTabs } from '../hooks/useOpenTabs'
 import { useAIProviders } from '../hooks/useAIProviders'
 import { useAIMemory } from '../hooks/useAIMemory'
 import { executeActions, buildContext, fetchFrequentDestinations, parseDateQuery, fetchHistoryForDateRange } from '../utils/ai-command-parser'
-import { isSafeUrl } from '../utils/browser'
+import { isSafeUrl, searchWithDefaultEngine } from '../utils/browser'
 
 interface Result {
   id: string
@@ -28,7 +28,9 @@ interface RecentItem {
   ts: number
 }
 
+// 'default' has no URL: it searches through the browser's own default engine.
 const SEARCH_ENGINES: Record<string, { name: string; url: string }> = {
+  default:    { name: 'Default engine', url: '' },
   google:     { name: 'Google',     url: 'https://www.google.com/search?q=' },
   duckduckgo: { name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=' },
   github:     { name: 'GitHub',     url: 'https://github.com/search?q=' },
@@ -244,7 +246,7 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
   const [isOpen, setIsOpen] = useState(initialOpen)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
-  const [engine, setEngine] = useState('google')
+  const [engine, setEngine] = useState('default')
   const [toast, setToast] = useState<string | null>(null)
   const [historyResults, setHistoryResults] = useState<RecentItem[]>([])
   const { categories } = useBookmarks()
@@ -762,7 +764,9 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
         id: '__search__',
         label: `Search "${query}"`,
         sub: `${SEARCH_ENGINES[engine].name}`,
-        url: SEARCH_ENGINES[engine].url + encodeURIComponent(query),
+        ...(engine === 'default'
+          ? { action: () => { void recordTabUsage(); searchWithDefaultEngine(query, context === 'content') } }
+          : { url: SEARCH_ENGINES[engine].url + encodeURIComponent(query) }),
         icon: '⌕',
         type: 'search',
       })
@@ -787,7 +791,7 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
     }
 
     return out
-  }, [query, categories, aliases, engine, settings.theme, settings.customThemes, settings.font, settings.clockFormat, recent, historyResults, showToast, setSettings, setRecent, setDailyGoal, setScratchpad, tabs, activeProvider, aiLoading, executeCommand, close])
+  }, [query, categories, aliases, engine, context, settings.theme, settings.customThemes, settings.font, settings.clockFormat, recent, historyResults, showToast, setSettings, setRecent, setDailyGoal, setScratchpad, tabs, activeProvider, aiLoading, executeCommand, close])
 
   useEffect(() => { setSelected(0) }, [query])
 
@@ -871,7 +875,9 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
         // fallback: web search
         void recordTabUsage()
         const fallbackUrl = SEARCH_ENGINES[engine].url + encodeURIComponent(query)
-        if (isSafeUrl(fallbackUrl)) {
+        if (engine === 'default') {
+          searchWithDefaultEngine(query, context === 'content')
+        } else if (isSafeUrl(fallbackUrl)) {
           if (context === 'content') {
             if (typeof chrome !== 'undefined' && chrome.tabs) {
               chrome.tabs.create({ url: fallbackUrl })

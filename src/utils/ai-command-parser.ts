@@ -1,5 +1,5 @@
 import type { AIAction, AIMemory } from '../types'
-import { isSafeUrl } from './browser'
+import { isSafeUrl, searchWithDefaultEngine } from './browser'
 
 const VALID_TYPES = new Set(['open_url', 'search', 'alias', 'open_tabs', 'history', 'remember', 'custom', 'answer', 'save-to-journal'])
 
@@ -41,16 +41,9 @@ export async function executeActions(actions: AIAction[]): Promise<void> {
         break
       }
 
-      case 'search': {
-        const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(action.value)}`
-        if (typeof chrome !== 'undefined' && chrome.tabs) {
-          chrome.tabs.create({ url: searchUrl })
-        } else {
-          window.open(searchUrl, '_blank', 'noopener')
-          return
-        }
+      case 'search':
+        searchWithDefaultEngine(action.value, true)
         break
-      }
 
       case 'alias':
         if (isSafeUrl(action.value)) {

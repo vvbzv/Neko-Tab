@@ -27,7 +27,8 @@
     "identity",
     "history",
     "favicon",
-    "geolocation"
+    "geolocation",
+    "search"
   ],
   "oauth2": {
     "client_id": "__GOOGLE_CLIENT_ID__",

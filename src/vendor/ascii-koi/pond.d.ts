@@ -27,6 +27,8 @@ interface KoiPondOptions {
   size?: number
   keepOut?: () => KoiBox | null
   dim?: () => KoiBox | null
+  dpr?: () => number
+  fps?: number
 }
 
 interface KoiPond {

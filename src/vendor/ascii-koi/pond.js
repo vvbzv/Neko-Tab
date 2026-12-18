@@ -163,7 +163,7 @@
   const STEP = 1 / 60;
 
   /*
-   * createPond({ canvas, palette, width?, height?, dpr?, dim?, reduce?, calm? })
+   * createPond({ canvas, palette, width?, height?, dpr?, dim?, reduce?, calm?, fps? })
    * palette() returns the colours: { water, ink, accent, koiLight, koiDark, dark }
    * dim() returns the title's box in canvas pixels, or null: the koi fade under it, and the letters take on their colour.
    */
@@ -905,15 +905,17 @@
      * waiting for the GPU to finish the frame before.
      */
     let last = 0, drawn = 0, running = false, dirty = true;
+    /* Neko Tab patch: fps caps the whole frame, simulation included; 1 ms slack so a 60 Hz frame isn't skipped at 30. */
+    const gap = opts.fps ? 1000 / opts.fps - 1 : 12;
     function frame(now) {
       if (!running) return;
       requestAnimationFrame(frame);
+      if (now - drawn < gap && !dirty) return;
       const dt = Math.min(0.05, (now - last) / 1000 || 0);
       last = now;
       const moving = !paused && !reduce;
       if (moving && dt > 0) advance(dt);
       if (!moving && !dirty) return;
-      if (now - drawn < 12 && !dirty) return;
       dirty = false;
       drawn = now;
       render();

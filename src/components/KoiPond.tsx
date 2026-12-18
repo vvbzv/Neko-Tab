@@ -23,28 +23,36 @@ export function KoiPond({ colour }: { colour: boolean }) {
   useEffect(() => {
     const pond = window.AsciiKoi.createPond({
       canvas: canvasRef.current!,
-      // No reduce flag: choosing an animated theme is the opt-in, as with the other animated themes.
+      // No reduce flag: it is fixed at creation. pause() below stills the koi and can resume live.
       calm: true,
       glyphOnly: true,
       orbit: true,
       // A few koi read as a pond; a full shoal crowds the lanes round the text.
       most: 4,
       size: 0.9,
+      // Calm koi read smoothly at 30 fps, at about half the work of 60.
+      fps: 30,
+      // Glyphs past 2x look the same; 3x/4x canvases only cost GPU fill.
+      dpr: () => Math.min(2, devicePixelRatio || 1),
       palette: () => ({ water: '#000000', ink: '#e6e6e6', accent: '#e8784f', koiLight: '#ece6da', koiDark: '#3a3632', dark: true }),
       keepOut: textZone,
       dim: textZone,
     })
     const onResize = () => pond.size(innerWidth, innerHeight)
-    // A hidden tab should cost nothing.
-    const onVisibility = () => pond.pause(document.hidden)
+    // A hidden tab should cost nothing, and an OS "reduce motion" setting stills the koi.
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+    const onPauseChange = () => pond.pause(document.hidden || reducedMotion.matches)
     onResize()
     pond.start()
+    onPauseChange()
     addEventListener('resize', onResize)
-    document.addEventListener('visibilitychange', onVisibility)
+    document.addEventListener('visibilitychange', onPauseChange)
+    reducedMotion.addEventListener('change', onPauseChange)
     return () => {
       pond.stop()
       removeEventListener('resize', onResize)
-      document.removeEventListener('visibilitychange', onVisibility)
+      document.removeEventListener('visibilitychange', onPauseChange)
+      reducedMotion.removeEventListener('change', onPauseChange)
     }
   }, [])
 

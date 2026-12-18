@@ -274,50 +274,64 @@ export function useTime() {
   return time
 }
 
-const FONT_URLS: Record<string, string> = {
-  'JetBrains Mono': 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap',
-  'Geist Mono':     'https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;700&display=swap',
-  'Space Mono':     'https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap',
-  'Fira Code':      'https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&display=swap',
-  'Cascadia Code':  'https://fonts.googleapis.com/css2?family=Cascadia+Code:wght@400;700&display=swap',
-  'IBM Plex Mono':  'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;700&display=swap',
-  'Intel One Mono': 'https://fonts.googleapis.com/css2?family=Intel+One+Mono:wght@400;700&display=swap',
-  'Iosevka':        'https://fonts.googleapis.com/css2?family=Iosevka:wght@400;700&display=swap',
-  'Commit Mono':    'https://fonts.googleapis.com/css2?family=Commit+Mono:wght@400;700&display=swap',
-  'Source Code Pro':'https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;700&display=swap',
-  'Inconsolata':    'https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;700&display=swap',
-  'Hack':           'https://cdn.jsdelivr.net/npm/hack-font@3/build/web/hack.css',
+interface FontSource {
+  weights: number[]
+  urls: (wanted: number[]) => string[]
 }
 
-// Custom fonts: try Google Fonts; if the family isn't there, a font installed on the computer is used instead
-function googleFontUrl(family: string): string {
-  return `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}:wght@400;700&display=swap`
+// Google serves every listed weight from one request, but answers a missing weight with an HTML error page.
+const googleFont = (family: string, weights: number[]): FontSource => ({
+  weights,
+  urls: wanted => [`https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}:wght@${wanted.join(';')}&display=swap`],
+})
+
+// Fontsource on jsDelivr: one stylesheet per weight, for families Google Fonts doesn't carry.
+const fontsource = (pkg: string, weights: number[]): FontSource => ({
+  weights,
+  urls: wanted => wanted.map(weight => `https://cdn.jsdelivr.net/npm/@fontsource/${pkg}@5/${weight}.css`),
+})
+
+// The weights each source really serves (checked against the live APIs). Asking for any other weight
+// makes Chrome log a MIME-type error on the extension, and those errors pile up (CLAUDE.md).
+const FONT_SOURCES: Record<string, FontSource> = {
+  'JetBrains Mono':  googleFont('JetBrains Mono', [200, 300, 400, 500, 600, 700, 800]),
+  'Geist Mono':      googleFont('Geist Mono', [200, 300, 400, 500, 600, 700, 800, 900]),
+  'Space Mono':      googleFont('Space Mono', [400, 700]),
+  'Fira Code':       googleFont('Fira Code', [300, 400, 500, 600, 700]),
+  'Cascadia Code':   googleFont('Cascadia Code', [200, 300, 400, 500, 600, 700]),
+  'IBM Plex Mono':   googleFont('IBM Plex Mono', [200, 300, 400, 500, 600, 700]),
+  'Intel One Mono':  googleFont('Intel One Mono', [300, 400, 500, 600, 700]),
+  'Iosevka':         fontsource('iosevka', [200, 300, 400, 500, 600, 700, 800, 900]),
+  'Commit Mono':     fontsource('commit-mono', [200, 300, 400, 500, 600, 700]),
+  'Source Code Pro': googleFont('Source Code Pro', [200, 300, 400, 500, 600, 700, 800, 900]),
+  'Inconsolata':     googleFont('Inconsolata', [200, 300, 400, 500, 600, 700, 800, 900]),
+  'Hack':            { weights: [400, 700], urls: () => ['https://cdn.jsdelivr.net/npm/hack-font@3/build/web/hack.css'] },
 }
 
-function addStylesheet(id: string, href: string) {
-  if (document.getElementById(id)) return // already loaded
+const loadedStylesheets = new Set<string>()
+
+function addStylesheet(href: string) {
+  if (loadedStylesheets.has(href)) return
+  loadedStylesheets.add(href)
   const link = document.createElement('link')
-  link.id = id
   link.rel = 'stylesheet'
   link.href = href
   document.head.appendChild(link)
 }
 
-// The base stylesheets only include 400 and 700. Weights are requested one per stylesheet because
-// Google Fonts rejects the whole request when a family lacks one of the listed weights.
-function loadExtraWeights(family: string, fontWeight: number) {
-  if (FONT_URLS[family] && !FONT_URLS[family].includes('fonts.googleapis.com')) return
-  const shift = fontWeight - 400
-  const needed = [300, 400, 500, 600].map(w => w + shift).filter(w => w >= 100 && w <= 900 && w !== 400 && w !== 700)
-  for (const weight of needed) {
-    const href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}:wght@${weight}&display=swap`
-    addStylesheet(`font-${family.replace(/\s/g, '-')}-${weight}`, href)
+// Page text uses weights 300-600 (and 700 for bold), each moved by Text Thickness (fontWeight - 400).
+// Only weights the font serves are requested; the browser picks the nearest one for the rest.
+function loadFont(family: string, fontWeight: number) {
+  const source = FONT_SOURCES[family]
+  if (!source) {
+    // Custom font: Google's default weight only, since its other weights are unknown. A name Google
+    // doesn't have fails this one request, and the font installed on the computer is used instead.
+    addStylesheet(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}&display=swap`)
+    return
   }
-}
-
-function loadFont(family: string) {
-  const url = FONT_URLS[family] ?? googleFontUrl(family)
-  addStylesheet(`font-${family.replace(/\s/g, '-')}`, url)
+  const shift = fontWeight - 400
+  const wanted = source.weights.filter(weight => weight === 400 || weight === 700 || [300, 400, 500, 600].includes(weight - shift))
+  source.urls(wanted).forEach(addStylesheet)
 }
 
 export function useSettings() {
@@ -326,7 +340,6 @@ export function useSettings() {
   useEffect(() => {
     if (!ownsPageStorage()) return
     const font = settings.font || 'JetBrains Mono'
-    loadFont(font)
     localStorage.setItem('neko-font', font)
     document.documentElement.style.setProperty('--font-mono', `'${font}'`)
   }, [settings.font])
@@ -334,7 +347,7 @@ export function useSettings() {
   useEffect(() => {
     if (!ownsPageStorage()) return
     const fontWeight = settings.fontWeight ?? 400
-    loadExtraWeights(settings.font || 'JetBrains Mono', fontWeight)
+    loadFont(settings.font || 'JetBrains Mono', fontWeight)
     document.documentElement.style.setProperty('--font-weight-shift', String(fontWeight - 400))
   }, [settings.font, settings.fontWeight])
 

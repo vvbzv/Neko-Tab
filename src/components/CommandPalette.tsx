@@ -288,6 +288,12 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
     toastTimer.current = setTimeout(() => setToast(null), 2000)
   }, [])
 
+  const close = useCallback(() => {
+    setIsOpen(false)
+    setQuery('')
+    onClose?.()
+  }, [onClose])
+
   const addRecent = (label: string, url: string) => {
     setRecent(prev => {
       const filtered = prev.filter(r => r.url !== url)
@@ -330,12 +336,15 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
   useEffect(() => {
     const handler = (e: Event) => {
       const ke = e as KeyboardEvent
-      const tag = (ke.target as HTMLElement).tagName
+      const tag = (ke.composedPath()[0] as HTMLElement)?.tagName
       if ((ke.ctrlKey || ke.metaKey) && ke.key === 'k') {
         ke.preventDefault()
         ke.stopPropagation()
-        setIsOpen(o => !o)
-        if (!isOpen) { setQuery(''); setSelected(0) }
+        if (isOpen) {
+          close()
+        } else {
+          setIsOpen(true); setQuery(''); setSelected(0)
+        }
       }
       // '/' key opens if not in input
       if (ke.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
@@ -345,14 +354,13 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
       }
       if (ke.key === 'Escape') {
         ke.stopPropagation()
-        setIsOpen(false)
-        onClose?.()
+        close()
       }
     }
     const target = window
     target.addEventListener('keydown', handler, true)
     return () => target.removeEventListener('keydown', handler, true)
-  }, [isOpen, portalContainer])
+  }, [isOpen, close, portalContainer])
 
   useEffect(() => {
     if (isOpen) setTimeout(() => inputRef.current?.focus(), 30)
@@ -662,8 +670,7 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
               }
 
               // Only close palette if there were no answer actions
-              setIsOpen(false)
-              setQuery('')
+              close()
             },
           })
         }
@@ -770,7 +777,7 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
     }
 
     return out
-  }, [query, categories, aliases, engine, settings.theme, settings.font, settings.clockFormat, recent, historyResults, showToast, setSettings, setRecent, setDailyGoal, setScratchpad, tabs, activeProvider, aiLoading, executeCommand])
+  }, [query, categories, aliases, engine, settings.theme, settings.font, settings.clockFormat, recent, historyResults, showToast, setSettings, setRecent, setDailyGoal, setScratchpad, tabs, activeProvider, aiLoading, executeCommand, close])
 
   useEffect(() => { setSelected(0) }, [query])
 
@@ -788,8 +795,12 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
       return
     }
     if (r.type === 'tab' && r.url) {
-      if (typeof chrome !== 'undefined' && chrome.tabs) {
-        chrome.tabs.get(Number(r.id.replace('tab-', '')), (tab) => {
+      const tabId = Number(r.id.replace('tab-', ''))
+      if (context === 'content') {
+        const tab = tabs.find(t => t.id === tabId)
+        void chrome.runtime.sendMessage({ type: 'neko-activate-tab', tabId, windowId: tab?.windowId }).catch(() => {})
+      } else if (typeof chrome !== 'undefined' && chrome.tabs) {
+        chrome.tabs.get(tabId, (tab) => {
           if (chrome.runtime.lastError || !tab) {
             showToast('Tab no longer exists')
             return
@@ -798,8 +809,7 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
           chrome.windows.update(tab.windowId, { focused: true })
         })
       }
-      setIsOpen(false)
-      setQuery('')
+      close()
       return
     }
     if (r.action) {
@@ -811,20 +821,22 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
     } else if (r.url) {
       if (!isSafeUrl(r.url)) {
         showToast('Invalid URL')
-        setIsOpen(false)
-        setQuery('')
+        close()
         return
       }
       void recordTabUsage()
       addRecent(r.label, r.url)
-      if (context === 'content' && typeof chrome !== 'undefined' && chrome.tabs) {
-        chrome.tabs.create({ url: r.url })
+      if (context === 'content') {
+        if (typeof chrome !== 'undefined' && chrome.tabs) {
+          chrome.tabs.create({ url: r.url })
+        } else {
+          window.open(r.url, '_blank', 'noopener')
+        }
       } else {
         window.location.href = r.url
       }
     }
-    setIsOpen(false)
-    setQuery('')
+    close()
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -840,8 +852,7 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
     if (e.key === 'Enter') {
       e.preventDefault()
       if (aiAnswer) {
-        setIsOpen(false)
-        setQuery('')
+        close()
         return
       }
       if (results[selected]) {
@@ -851,13 +862,17 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
         void recordTabUsage()
         const fallbackUrl = SEARCH_ENGINES[engine].url + encodeURIComponent(query)
         if (isSafeUrl(fallbackUrl)) {
-          if (context === 'content' && typeof chrome !== 'undefined' && chrome.tabs) {
-            chrome.tabs.create({ url: fallbackUrl })
+          if (context === 'content') {
+            if (typeof chrome !== 'undefined' && chrome.tabs) {
+              chrome.tabs.create({ url: fallbackUrl })
+            } else {
+              window.open(fallbackUrl, '_blank', 'noopener')
+            }
           } else {
             window.location.href = fallbackUrl
           }
         }
-        setIsOpen(false); setQuery('')
+        close()
       }
     }
   }
@@ -865,19 +880,21 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
   return (
     <>
       {/* Trigger bar — sits inline where SearchBar used to be */}
-      <div className="cp-trigger" onClick={() => { setIsOpen(true); setQuery(''); setSelected(0) }}>
-        <Search size={14} className="cp-trigger-icon" />
-        <span className="cp-trigger-text">search, navigate, or jump...</span>
-        <span className="cp-trigger-hint">
-          <kbd>⌘K</kbd>
-          <span className="cp-trigger-sep">/</span>
-          <kbd>/</kbd>
-        </span>
-      </div>
+      {context !== 'content' && (
+        <div className="cp-trigger" onClick={() => { setIsOpen(true); setQuery(''); setSelected(0) }}>
+          <Search size={14} className="cp-trigger-icon" />
+          <span className="cp-trigger-text">search, navigate, or jump...</span>
+          <span className="cp-trigger-hint">
+            <kbd>⌘K</kbd>
+            <span className="cp-trigger-sep">/</span>
+            <kbd>/</kbd>
+          </span>
+        </div>
+      )}
 
       {/* Palette overlay — portaled to body so it escapes any layout constraints */}
       {isOpen && createPortal(
-        <div className="cp-overlay" onClick={() => { setIsOpen(false); onClose?.() }}>
+        <div className="cp-overlay" onClick={close}>
           <div className={`cp-panel ${themeClass}`} onClick={e => e.stopPropagation()}>
             <div className="cp-input-row">
               <Search size={14} className="cp-search-icon" />
@@ -921,7 +938,7 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
                           if (typeof chrome !== 'undefined' && chrome.tabs) {
                             chrome.tabs.create({ url: u.url })
                           } else {
-                            window.location.href = u.url
+                            window.open(u.url, '_blank', 'noopener')
                           }
                         }}
                       >
@@ -945,8 +962,7 @@ export function CommandPalette({ onOpenTypingTest, portalContainer, context = 'n
                       return { ...prev, [dateKey]: existing + sep + entry }
                     })
                     setAiAnswer(null)
-                    setIsOpen(false)
-                    setQuery('')
+                    close()
                     showToast('Saved to journal')
                   }}
                 >

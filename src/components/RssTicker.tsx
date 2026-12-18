@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import type { RssItem } from '../types/rss'
 import type { Settings } from '../types'
-import { getCachedRss, isRssCacheStale, refreshAllFeeds, formatTimeAgo } from '../utils/rss'
+import { getCachedRss, isRssCacheStale, refreshAllFeeds, formatTimeAgo, rssConfigKey } from '../utils/rss'
+import { isSafeUrl } from '../utils/browser'
 
 const ROTATION_MS = 6000
 const FADE_MS = 200
@@ -21,6 +22,7 @@ export function RssTicker({ settings }: RssTickerProps) {
 
   const enabled = settings.showRssTicker
   const feeds = settings.rssFeeds ?? []
+  const configKey = rssConfigKey(feeds)
 
   // Check focus mode by looking for the overlay element
   useEffect(() => {
@@ -41,20 +43,20 @@ export function RssTicker({ settings }: RssTickerProps) {
       setItems(cached.items)
     }
 
-    if (isRssCacheStale() || !cached?.items.length) {
+    if (isRssCacheStale(configKey) || !cached?.items.length) {
       refreshAllFeeds(feeds)
         .then(newItems => {
           if (newItems.length) setItems(newItems)
         })
         .catch(() => {})
     }
-  }, [enabled, feeds.length])
+  }, [enabled, configKey])
 
   // Refresh on visibility change
   useEffect(() => {
     if (!enabled || feeds.length === 0) return
     const handler = () => {
-      if (document.visibilityState === 'visible' && isRssCacheStale()) {
+      if (document.visibilityState === 'visible' && isRssCacheStale(configKey)) {
         refreshAllFeeds(feeds).then(newItems => {
           if (newItems.length) setItems(newItems)
         }).catch(() => {})
@@ -62,7 +64,7 @@ export function RssTicker({ settings }: RssTickerProps) {
     }
     document.addEventListener('visibilitychange', handler)
     return () => document.removeEventListener('visibilitychange', handler)
-  }, [enabled, feeds.length])
+  }, [enabled, configKey])
 
   // Rotation engine
   useEffect(() => {
@@ -101,7 +103,7 @@ export function RssTicker({ settings }: RssTickerProps) {
   }, [enabled])
 
   const handleClick = useCallback((item: RssItem) => {
-    if (item.link) {
+    if (item.link && isSafeUrl(item.link)) {
       window.open(item.link, '_blank', 'noopener,noreferrer')
       setPaused(true)
     }

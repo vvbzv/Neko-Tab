@@ -1,16 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { NotebookPen, X, List, BookOpen } from 'lucide-react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
+import { todayKey } from '../utils/typing/history'
 
 interface CheckItem { id: string; text: string; done: boolean }
 type Mode = 'notes' | 'checklist' | 'journal'
 
 function newItem(text = ''): CheckItem {
   return { id: crypto.randomUUID(), text, done: false }
-}
-
-function todayKey(): string {
-  return new Date().toISOString().slice(0, 10) // YYYY-MM-DD
 }
 
 function formatJournalDate(key: string): string {
@@ -165,7 +162,11 @@ export function Scratchpad() {
                   ref={journalRef}
                   className="scratchpad-textarea"
                   value={journalText}
-                  onChange={e => setJournal(prev => ({ ...prev, [journalDay]: e.target.value }))}
+                  onChange={e => {
+                    const day = todayKey()
+                    setJournalDay(day)
+                    setJournal(prev => ({ ...prev, [day]: e.target.value }))
+                  }}
                   placeholder={`// what did you work on today?`}
                   spellCheck={false}
                 />

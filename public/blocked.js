@@ -1,4 +1,5 @@
 const DISTRACTION_LOG_PREFIX = 'focus-distraction-log:'
+const blockedDomain = new URLSearchParams(location.search).get('d')
 
 async function logBlockedAttempt() {
   if (typeof chrome === 'undefined' || !chrome.storage?.local) return
@@ -10,7 +11,7 @@ async function logBlockedAttempt() {
     const storageKey = `${DISTRACTION_LOG_PREFIX}${focusBlocking.sessionId}`
     const current = await chrome.storage.local.get(storageKey)
     const attempts = Array.isArray(current[storageKey]) ? current[storageKey] : []
-    const domain = getDomainFromReferrer(document.referrer) ?? 'blocked site'
+    const domain = blockedDomain || 'blocked site'
     const now = Date.now()
     const lastAttempt = attempts[attempts.length - 1]
 
@@ -29,18 +30,8 @@ async function logBlockedAttempt() {
   }
 }
 
-function getDomainFromReferrer(referrer) {
-  if (!referrer) return null
-
-  try {
-    return new URL(referrer).hostname
-  } catch {
-    return null
-  }
-}
-
 function renderBlockedContext() {
-  const domain = getDomainFromReferrer(document.referrer) ?? 'This site'
+  const domain = blockedDomain || 'This site'
   const domainChip = document.getElementById('domain-chip')
   const domainHeadline = document.getElementById('blocked-domain')
   const currentTime = document.getElementById('current-time')

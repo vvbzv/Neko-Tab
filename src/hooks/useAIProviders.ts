@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import type { AIProvider, AIProviderConfig, AIAction } from '../types'
 
 const PROVIDER_DEFAULTS: Record<AIProvider, { name: string; baseUrl: string; model: string }> = {
@@ -19,6 +19,21 @@ function sanitizeLong(str: string): string {
 export function useAIProviders() {
   const [providers, setProviders] = useState<AIProviderConfig[]>([])
   const [activeProvider, setActiveProvider] = useState<AIProvider | null>(null)
+
+  useEffect(() => {
+    if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return
+    const handleStorageChange = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
+      if (areaName !== 'local') return
+      if (changes['ai-providers']) {
+        setProviders((changes['ai-providers'].newValue as AIProviderConfig[] | undefined) ?? [])
+      }
+      if (changes['ai-active-provider']) {
+        setActiveProvider((changes['ai-active-provider'].newValue as AIProvider | null | undefined) ?? null)
+      }
+    }
+    chrome.storage.onChanged.addListener(handleStorageChange)
+    return () => chrome.storage.onChanged.removeListener(handleStorageChange)
+  }, [])
 
   const loadProviders = useCallback(async () => {
     if (typeof chrome === 'undefined' || !chrome.storage?.local) return

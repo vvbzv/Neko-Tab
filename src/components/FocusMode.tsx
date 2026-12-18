@@ -78,13 +78,19 @@ interface SummaryData {
 }
 
 function normalizeDomain(input: string): string {
-  return input
+  const host = input
     .trim()
     .toLowerCase()
     .replace(/^(https?:\/\/)?(www\.)?/, '')
     .replace(/\/.*$/, '')
     .replace(/:\d+$/, '')
     .replace(/\.+$/, '')
+
+  try {
+    return new URL(`http://${host}`).hostname
+  } catch {
+    return ''
+  }
 }
 
 export function FocusMode() {
@@ -157,21 +163,11 @@ export function FocusMode() {
     }
   }, [])
 
-  // Restore timer state on mount (or orphan if another tab owned it)
+  // Restore timer state on mount; take ownership if another tab owned the session
   useEffect(() => {
     const clientId = getClientTabId()
     if (pomodoroState.isRunning && pomodoroState.ownerTabId && pomodoroState.ownerTabId !== clientId) {
-      setPomodoroState({
-        isRunning: false,
-        startedAt: null,
-        pausedTimeLeft: null,
-        task: '',
-        durationSec: durationMin * 60,
-        sessionId: null,
-        ownerTabId: null,
-      })
-      setTimeLeft(durationMin * 60)
-      return
+      setPomodoroState(prev => ({ ...prev, ownerTabId: clientId }))
     }
 
     if (pomodoroState.isRunning && pomodoroState.startedAt) {
@@ -201,11 +197,6 @@ export function FocusMode() {
       chrome.storage.local.set({
         focusBlocking: payload
       })
-
-      chrome.runtime?.sendMessage?.({
-        type: 'neko-sync-focus-blocking',
-        payload,
-      }).catch(() => {})
     }
   }, [])
 

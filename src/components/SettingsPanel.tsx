@@ -172,12 +172,12 @@ export function SettingsPanel({ settings, onSettingsChange, onAddCategory }: Set
     }
   }, [isOpen])
 
-  // Sync local settings when panel opens or settings change externally
+  // Sync local settings when panel opens
   useEffect(() => {
     if (isOpen) {
       setLocalSettings(settings)
     }
-  }, [isOpen, settings])
+  }, [isOpen]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Listen for /rss command to open settings on RSS tab
   useEffect(() => {
@@ -235,13 +235,10 @@ export function SettingsPanel({ settings, onSettingsChange, onAddCategory }: Set
   const BG_LIVE_KEYS = new Set<keyof SettingsType>(['bgDim', 'bgBlur'])
 
   const handleChange = <K extends keyof SettingsType>(key: K, value: SettingsType[K]) => {
-    setLocalSettings(prev => {
-      const updated = { ...prev, [key]: value }
-      if (BG_LIVE_KEYS.has(key)) {
-        onSettingsChange(updated)
-      }
-      return updated
-    })
+    setLocalSettings(prev => ({ ...prev, [key]: value }))
+    if (BG_LIVE_KEYS.has(key)) {
+      onSettingsChange({ ...settings, [key]: value })
+    }
   }
 
   const handleSave = () => {
@@ -801,6 +798,10 @@ export function SettingsPanel({ settings, onSettingsChange, onAddCategory }: Set
                           onChange={e => {
                             const file = e.target.files?.[0]
                             if (!file) return
+                            if (file.size > 2 * 1024 * 1024) {
+                              showToast('Image too large (max 2 MB)')
+                              return
+                            }
                             const reader = new FileReader()
                             reader.onload = ev => setBgImage(ev.target?.result as string ?? '')
                             reader.readAsDataURL(file)

@@ -30,6 +30,7 @@ export function TypingOverlay({ isOpen, onClose, wordCount = 50, timeLimit = 60 
   const [timeElapsed, setTimeElapsed] = useState(0)
   const [timeRemaining, setTimeRemaining] = useState(0)
   const [score, setScore] = useState<TypingScore | null>(null)
+  const [isNewBest, setIsNewBest] = useState(false)
   const [best, setBest] = useState<TypingBest>({ wpm: 0, accuracy: 0 })
   const [streak, setStreak] = useState<TypingStreak>({ count: 0, lastDate: '' })
   const [dailyGoal, setDailyGoal] = useState<TypingDailyGoal>({ target: 5, date: '', completed: 0 })
@@ -39,6 +40,10 @@ export function TypingOverlay({ isOpen, onClose, wordCount = 50, timeLimit = 60 
   const inputRef = useRef<HiddenInputHandle>(null)
 
   const initTest = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current)
+      timerRef.current = null
+    }
     const count = mode === 'time' ? 50 : selectedWordCount
     const wordList = generateWords(count)
     const initialWords: TypingWord[] = wordList.map((word, i) => ({
@@ -53,6 +58,7 @@ export function TypingOverlay({ isOpen, onClose, wordCount = 50, timeLimit = 60 
     setTimeElapsed(0)
     setTimeRemaining(mode === 'time' ? selectedTimeLimit : 0)
     setScore(null)
+    setIsNewBest(false)
     setPhase('typing')
     timerStarted.current = false
   }, [mode, selectedWordCount, selectedTimeLimit])
@@ -126,6 +132,8 @@ export function TypingOverlay({ isOpen, onClose, wordCount = 50, timeLimit = 60 
 
     setScore(newScore)
     setPhase('finished')
+    const previousBest = getBest()
+    setIsNewBest(newScore.wpm > previousBest.wpm && newScore.wpm > 0)
     saveBest(newScore)
     setBest(getBest())
     addHistory(newScore)
@@ -137,12 +145,7 @@ export function TypingOverlay({ isOpen, onClose, wordCount = 50, timeLimit = 60 
   }, [correctChars, incorrectChars, timeElapsed, words, currentIndex, mode, selectedTimeLimit])
 
   const handleTypingInput = useCallback((value: string) => {
-    if (phase === 'finished') {
-      if (value === 'Tab') {
-        initTest()
-      }
-      return
-    }
+    if (phase === 'finished') return
 
     // Start test on first keystroke (if in idle) — don't process the key
     if (phase === 'idle') {
@@ -181,11 +184,6 @@ export function TypingOverlay({ isOpen, onClose, wordCount = 50, timeLimit = 60 
       return
     }
 
-    if (value === 'Tab') {
-      initTest()
-      return
-    }
-
     if (!timerStarted.current) {
       timerStarted.current = true
       if (mode === 'time') {
@@ -212,7 +210,7 @@ export function TypingOverlay({ isOpen, onClose, wordCount = 50, timeLimit = 60 
     setCurrentIndex(result.currentIndex)
     setCorrectChars(result.correctChars)
     setIncorrectChars(result.incorrectChars)
-  }, [phase, words, currentIndex, correctChars, incorrectChars, initTest, mode, selectedTimeLimit, selectedWordCount])
+  }, [phase, words, currentIndex, correctChars, incorrectChars, mode, selectedTimeLimit, selectedWordCount])
 
   // Reset overlay when closed
   useEffect(() => {
@@ -222,6 +220,7 @@ export function TypingOverlay({ isOpen, onClose, wordCount = 50, timeLimit = 60 
       setWords([])
       setCurrentIndex(0)
       setScore(null)
+      setIsNewBest(false)
       timerStarted.current = false
     }
   }, [isOpen])
@@ -233,10 +232,14 @@ export function TypingOverlay({ isOpen, onClose, wordCount = 50, timeLimit = 60 
       if (e.key === 'Escape') {
         onClose()
       }
+      if (e.key === 'Tab') {
+        e.preventDefault()
+        initTest()
+      }
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [isOpen, onClose])
+  }, [isOpen, onClose, initTest])
 
   if (!isOpen) return null
 
@@ -367,6 +370,7 @@ export function TypingOverlay({ isOpen, onClose, wordCount = 50, timeLimit = 60 
         {phase === 'finished' && score && (
           <ResultsCard
             score={score}
+            isNewBest={isNewBest}
             best={best}
             streak={streak}
             dailyGoal={dailyGoal}

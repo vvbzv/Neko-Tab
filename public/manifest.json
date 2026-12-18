@@ -23,7 +23,6 @@
     "scripting",
     "activeTab",
     "declarativeNetRequest",
-    "webRequest",
     "notifications",
     "identity",
     "history",
@@ -79,13 +78,6 @@
       "matches": [
         "chrome-extension://*/*"
       ]
-    }
-  ],
-  "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"],
-      "run_at": "document_idle"
     }
   ]
 }

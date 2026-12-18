@@ -16,20 +16,39 @@ export interface CalendarEvent {
   htmlLink: string;
 }
 
+interface CalendarCache {
+  event: CalendarEvent | null;
+  fetchedAt: number;
+}
+
+const REFRESH_MS = 5 * 60 * 1000;
+
+function readCache(): CalendarCache {
+  try {
+    const cached = localStorage.getItem(STORAGE_KEYS.CALENDAR_LAST_EVENT);
+    if (!cached) return { event: null, fetchedAt: 0 };
+    const parsed = JSON.parse(cached);
+    if (parsed && typeof parsed === 'object' && 'event' in parsed) {
+      return {
+        event: parsed.event ?? null,
+        fetchedAt: typeof parsed.fetchedAt === 'number' ? parsed.fetchedAt : 0,
+      };
+    }
+    // Legacy payload stored the event directly
+    return { event: parsed, fetchedAt: 0 };
+  } catch {
+    return { event: null, fetchedAt: 0 };
+  }
+}
+
 export function useGoogleCalendar(fetchEnabled: boolean) {
   const [token, setToken] = useState<string | null>(null);
-  const [event, setEvent] = useState<CalendarEvent | null>(() => {
-    try {
-      const cached = localStorage.getItem(STORAGE_KEYS.CALENDAR_LAST_EVENT);
-      return cached ? JSON.parse(cached) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [event, setEvent] = useState<CalendarEvent | null>(() => readCache().event);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (localStorage.getItem(STORAGE_KEYS.CALENDAR_CONNECTED) !== 'true') return;
     let isMounted = true;
     getAuthToken(false).then((authToken) => {
       if (!isMounted) return;
@@ -74,6 +93,14 @@ export function useGoogleCalendar(fetchEnabled: boolean) {
     let timeoutId: number;
 
     const fetchEvent = async () => {
+      const cache = readCache();
+      if (document.hidden || (cache.fetchedAt > 0 && Date.now() - cache.fetchedAt < REFRESH_MS)) {
+        if (isMounted) {
+          timeoutId = window.setTimeout(fetchEvent, REFRESH_MS);
+        }
+        return;
+      }
+
       setLoading(true);
       setError(null);
       try {
@@ -90,12 +117,6 @@ export function useGoogleCalendar(fetchEnabled: boolean) {
           removeCachedAuthToken(token).then(() => {
             if (!isMounted) return;
             setToken(null);
-            getAuthToken(true).then((newToken) => {
-              if (isMounted && newToken) {
-                setToken(newToken);
-                localStorage.setItem(STORAGE_KEYS.CALENDAR_CONNECTED, 'true');
-              }
-            });
           });
           throw new Error('Unauthorized');
         }
@@ -108,11 +129,7 @@ export function useGoogleCalendar(fetchEnabled: boolean) {
         if (isMounted) {
           const newEvent = data.items?.[0] || null;
           setEvent(newEvent);
-          if (newEvent) {
-            localStorage.setItem(STORAGE_KEYS.CALENDAR_LAST_EVENT, JSON.stringify(newEvent));
-          } else {
-            localStorage.removeItem(STORAGE_KEYS.CALENDAR_LAST_EVENT);
-          }
+          localStorage.setItem(STORAGE_KEYS.CALENDAR_LAST_EVENT, JSON.stringify({ event: newEvent, fetchedAt: Date.now() }));
         }
       } catch (err: any) {
         if (isMounted) setError(err.message);
@@ -121,7 +138,7 @@ export function useGoogleCalendar(fetchEnabled: boolean) {
       }
 
       if (isMounted) {
-        timeoutId = window.setTimeout(fetchEvent, 5 * 60 * 1000);
+        timeoutId = window.setTimeout(fetchEvent, REFRESH_MS);
       }
     };
 

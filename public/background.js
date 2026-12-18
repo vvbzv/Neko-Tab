@@ -97,6 +97,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true
   }
 
+  // Content scripts can't call chrome.search, so the Alt+K palette asks us to run the search.
+  if (message?.type === 'neko-search' && typeof message.text === 'string') {
+    void chrome.search.query({ text: message.text, disposition: 'NEW_TAB' })
+      .then(() => sendResponse({ ok: true }))
+      .catch((error) => sendResponse({ ok: false, error: error instanceof Error ? error.message : String(error) }))
+    return true
+  }
+
   if (message?.type === 'neko-focus-session-complete') {
     void chrome.notifications.create({
       type: 'basic',

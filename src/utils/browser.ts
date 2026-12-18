@@ -6,6 +6,22 @@ export function isSafeUrl(url: string): boolean {
   return /^https?:\/\//i.test(url)
 }
 
+// Searches with the browser's own default engine (chrome.search). Content scripts can't call
+// chrome.search, so they ask the background worker; outside the extension (dev server) we use Google.
+export function searchWithDefaultEngine(text: string, newTab: boolean): void {
+  if (typeof chrome !== 'undefined' && chrome.search) {
+    void chrome.search.query({ text, disposition: newTab ? 'NEW_TAB' : 'CURRENT_TAB' })
+    return
+  }
+  if (typeof chrome !== 'undefined' && chrome.runtime?.id) {
+    void chrome.runtime.sendMessage({ type: 'neko-search', text }).catch(() => {})
+    return
+  }
+  const url = `https://www.google.com/search?q=${encodeURIComponent(text)}`
+  if (newTab) window.open(url, '_blank', 'noopener')
+  else window.location.href = url
+}
+
 declare const __GOOGLE_CLIENT_ID__: string
 declare const __GOOGLE_CLIENT_SCOPES__: string
 
